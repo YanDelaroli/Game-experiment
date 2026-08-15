@@ -9,6 +9,7 @@ public final class SaveGame {
     private final CharacterProfile character;
     private final WorldPosition position;
     private final ExplorationProgress explorationProgress;
+    private final NarrativeProgress narrativeProgress;
     private final String lastScreen;
     private final long createdAtEpochMillis;
     private final long updatedAtEpochMillis;
@@ -26,6 +27,7 @@ public final class SaveGame {
                 character,
                 position,
                 ExplorationProgress.initial(position),
+                NarrativeProgress.empty(),
                 lastScreen,
                 createdAtEpochMillis,
                 updatedAtEpochMillis
@@ -41,6 +43,28 @@ public final class SaveGame {
             long createdAtEpochMillis,
             long updatedAtEpochMillis
     ) {
+        this(
+                slotId,
+                character,
+                position,
+                explorationProgress,
+                NarrativeProgress.empty(),
+                lastScreen,
+                createdAtEpochMillis,
+                updatedAtEpochMillis
+        );
+    }
+
+    public SaveGame(
+            String slotId,
+            CharacterProfile character,
+            WorldPosition position,
+            ExplorationProgress explorationProgress,
+            NarrativeProgress narrativeProgress,
+            String lastScreen,
+            long createdAtEpochMillis,
+            long updatedAtEpochMillis
+    ) {
         if (slotId == null || slotId.trim().isEmpty()) {
             throw new IllegalArgumentException("O slot do save é obrigatório.");
         }
@@ -48,6 +72,7 @@ public final class SaveGame {
         this.character = Objects.requireNonNull(character);
         this.position = Objects.requireNonNull(position);
         this.explorationProgress = Objects.requireNonNull(explorationProgress);
+        this.narrativeProgress = Objects.requireNonNull(narrativeProgress);
         this.lastScreen = lastScreen == null ? "game" : lastScreen;
         this.createdAtEpochMillis = createdAtEpochMillis;
         this.updatedAtEpochMillis = updatedAtEpochMillis;
@@ -60,21 +85,28 @@ public final class SaveGame {
 
     public SaveGame withPosition(WorldPosition newPosition) {
         return new SaveGame(
-                slotId, character, newPosition, explorationProgress, "game",
+                slotId, character, newPosition, explorationProgress, narrativeProgress, "game",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
 
     public SaveGame withCharacter(CharacterProfile newCharacter) {
         return new SaveGame(
-                slotId, newCharacter, position, explorationProgress, lastScreen,
+                slotId, newCharacter, position, explorationProgress, narrativeProgress, lastScreen,
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
 
     public SaveGame withExplorationProgress(ExplorationProgress newProgress) {
         return new SaveGame(
-                slotId, character, position, newProgress, "exploration",
+                slotId, character, position, newProgress, narrativeProgress, "exploration",
+                createdAtEpochMillis, System.currentTimeMillis()
+        );
+    }
+
+    public SaveGame withNarrativeProgress(NarrativeProgress newProgress) {
+        return new SaveGame(
+                slotId, character, position, explorationProgress, newProgress, "narrative",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
@@ -83,6 +115,7 @@ public final class SaveGame {
     public CharacterProfile getCharacter() { return character; }
     public WorldPosition getPosition() { return position; }
     public ExplorationProgress getExplorationProgress() { return explorationProgress; }
+    public NarrativeProgress getNarrativeProgress() { return narrativeProgress; }
     public String getLastScreen() { return lastScreen; }
     public long getCreatedAtEpochMillis() { return createdAtEpochMillis; }
     public long getUpdatedAtEpochMillis() { return updatedAtEpochMillis; }

@@ -1,6 +1,6 @@
 # Roadmap modular
 
-A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os quatro primeiros estão implementados.
+A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os cinco primeiros estão implementados.
 
 | Módulo | Estado | Entrega testável |
 |---:|---|---|
@@ -8,8 +8,8 @@ A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os
 | 2 | Concluído | Dados virtuais, dificuldades, críticos e modificadores |
 | 3 | Concluído | Combate 2D por turnos, movimento, ataques, estados e IA básica |
 | 4 | Concluído | Exploração, regiões, cidades, masmorras, ruínas e viagens |
-| 5 | Próximo | Motor narrativo, diálogos ramificados, consequências e finais |
-| 6 | Pendente | Memória persistente de decisões e estado do mundo |
+| 5 | Concluído | Motor narrativo, diálogos ramificados, consequências e finais |
+| 6 | Próximo | Memória persistente de decisões e estado do mundo |
 | 7 | Pendente | NPCs, companheiros, objetivos, aprovação, abandono e traição |
 | 8 | Pendente | Facções, reputação, conflitos e consequências políticas |
 | 9 | Pendente | Inventário, equipamentos, consumíveis, missões e artefatos |
@@ -32,4 +32,4 @@ Cada módulo deverá incluir:
 5. roteiro manual para interação, áudio ou renderização;
 6. compatibilidade com saves anteriores e funcionamento sem internet.
 
-O Módulo 5 deverá criar um motor narrativo genérico antes de escrever a campanha: atos, missões com soluções alternativas, condições, diálogos ramificados e finais demonstráveis com conteúdo de teste.
+O Módulo 6 deverá ampliar as marcas narrativas para uma memória persistente e consultável do mundo: NPCs vivos ou mortos, cidades, missões, facções, traições, itens e decisões importantes. O ensaio do Módulo 5 permanece conteúdo de prova, não a campanha definitiva.

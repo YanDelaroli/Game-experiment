@@ -37,7 +37,7 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Test, lint and build
-        run: ./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: ./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :core:narrative:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
       - name: Verify offline APK
         run: ./scripts/verify-offline-apk.sh
@@ -45,6 +45,6 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: rpg-solo-offline-module-4
+          name: rpg-solo-offline-module-5
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
