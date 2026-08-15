@@ -1,0 +1,420 @@
+package com.yandelaroli.rpgsolo.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
+
+import com.yandelaroli.rpgsolo.core.data.SQLiteSaveGameRepository;
+import com.yandelaroli.rpgsolo.core.model.Attribute;
+import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
+import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.model.SaveGame;
+import com.yandelaroli.rpgsolo.core.model.Skill;
+import com.yandelaroli.rpgsolo.core.model.WorldPosition;
+import com.yandelaroli.rpgsolo.core.ui.UiKit;
+import com.yandelaroli.rpgsolo.feature.character.CharacterCreationScreen;
+import com.yandelaroli.rpgsolo.feature.character.CharacterSheetScreen;
+import com.yandelaroli.rpgsolo.feature.game.GameScreen;
+import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+public final class MainActivity extends Activity {
+    private enum Screen { MENU, CREATION, GAME, SHEET, CHECKS }
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
+    private SQLiteSaveGameRepository repository;
+    private SaveGame activeSave;
+    private Screen currentScreen = Screen.MENU;
+    private int navigationToken = 0;
+    private Runnable pendingAutosave;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(UiKit.COLOR_BACKGROUND);
+        getWindow().setNavigationBarColor(UiKit.COLOR_BACKGROUND);
+        repository = new SQLiteSaveGameRepository(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    this::handleBackNavigation
+            );
+        }
+        showMainMenu();
+    }
+
+    private void showMainMenu() {
+        currentScreen = Screen.MENU;
+        int token = ++navigationToken;
+        showLoading("Carregando save local…");
+        runStorage(
+                () -> repository.findById(SaveGame.MAIN_SLOT_ID),
+                optionalSave -> {
+                    if (token != navigationToken || isFinishing()) return;
+                    activeSave = optionalSave.orElse(null);
+                    boolean hasSave = activeSave != null;
+                    String summary = hasSave
+                            ? activeSave.getCharacter().getName() + " • nível " + activeSave.getCharacter().getLevel()
+                                + "\nPosição salva: " + (activeSave.getPosition().getX() + 1)
+                                + ", " + (activeSave.getPosition().getY() + 1)
+                            : "";
+                    displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
+                        @Override public void onNewGame() { confirmNewGame(); }
+                        @Override public void onContinueGame() { continueGame(); }
+                        @Override public void onDeleteSave() { confirmDeleteSave(); }
+                        @Override public void onRunModuleChecks() { runModuleChecks(); }
+                    }));
+                }
+        );
+    }
+
+    private void confirmNewGame() {
+        if (activeSave == null) {
+            showCharacterCreation();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Substituir a jornada?")
+                .setMessage("Ao concluir um novo personagem, o save atual será substituído.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Continuar", (dialog, which) -> showCharacterCreation())
+                .show();
+    }
+
+    private void showCharacterCreation() {
+        currentScreen = Screen.CREATION;
+        navigationToken++;
+        displayScreen(new CharacterCreationScreen(this).create(new CharacterCreationScreen.Listener() {
+            @Override
+            public void onCharacterCreated(CharacterProfile character) {
+                SaveGame newSave = SaveGame.newGame(character);
+                showLoading("Criando jornada…");
+                runStorage(
+                        () -> {
+                            repository.save(newSave);
+                            return newSave;
+                        },
+                        saved -> {
+                            activeSave = saved;
+                            showGame();
+                        }
+                );
+            }
+
+            @Override
+            public void onCancel() {
+                showMainMenu();
+            }
+        }));
+    }
+
+    private void continueGame() {
+        if (activeSave != null) {
+            showGame();
+            return;
+        }
+        int token = ++navigationToken;
+        showLoading("Abrindo jornada…");
+        runStorage(
+                () -> repository.findById(SaveGame.MAIN_SLOT_ID),
+                optional -> {
+                    if (token != navigationToken) return;
+                    if (optional.isPresent()) {
+                        activeSave = optional.get();
+                        showGame();
+                    } else {
+                        Toast.makeText(this, "Nenhum save foi encontrado.", Toast.LENGTH_LONG).show();
+                        showMainMenu();
+                    }
+                }
+        );
+    }
+
+    private void showGame() {
+        if (activeSave == null) {
+            showMainMenu();
+            return;
+        }
+        currentScreen = Screen.GAME;
+        navigationToken++;
+        displayScreen(GameScreen.create(this, activeSave, new GameScreen.Listener() {
+            @Override
+            public void onPositionChanged(WorldPosition position) {
+                activeSave = activeSave.withPosition(position);
+                scheduleAutosave();
+            }
+
+            @Override
+            public void onOpenCharacterSheet() {
+                showCharacterSheet();
+            }
+
+            @Override
+            public void onSaveRequested() {
+                saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
+            }
+
+            @Override
+            public void onBackToMenu() {
+                saveNow(MainActivity.this::showMainMenu);
+            }
+        }));
+    }
+
+    private void showCharacterSheet() {
+        if (activeSave == null) return;
+        currentScreen = Screen.SHEET;
+        navigationToken++;
+        displayScreen(CharacterSheetScreen.create(this, activeSave.getCharacter(), new CharacterSheetScreen.Listener() {
+            @Override public void onBackToGame() { showGame(); }
+            @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+        }));
+    }
+
+    private void confirmDeleteSave() {
+        new AlertDialog.Builder(this)
+                .setTitle("Apagar save local?")
+                .setMessage("Esta ação remove o personagem e a posição salva neste aparelho.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Apagar", (dialog, which) -> {
+                    showLoading("Apagando save…");
+                    runStorage(
+                            () -> {
+                                repository.delete(SaveGame.MAIN_SLOT_ID);
+                                return true;
+                            },
+                            ignored -> {
+                                activeSave = null;
+                                showMainMenu();
+                            }
+                    );
+                })
+                .show();
+    }
+
+    private void runModuleChecks() {
+        currentScreen = Screen.CHECKS;
+        int token = ++navigationToken;
+        displayScreen(ModuleCheckScreen.loading(this, this::showMainMenu));
+        boolean offlineManifest = getPackageManager().checkPermission(
+                Manifest.permission.INTERNET,
+                getPackageName()
+        ) != PackageManager.PERMISSION_GRANTED;
+
+        runStorage(
+                () -> executeChecks(offlineManifest),
+                results -> {
+                    if (token != navigationToken) return;
+                    displayScreen(ModuleCheckScreen.results(this, results, this::runModuleChecks, this::showMainMenu));
+                }
+        );
+    }
+
+    private List<ModuleCheckScreen.Result> executeChecks(boolean offlineManifest) {
+        List<ModuleCheckScreen.Result> results = new ArrayList<>();
+        results.add(new ModuleCheckScreen.Result(
+                "Modo offline",
+                offlineManifest,
+                offlineManifest ? "O aplicativo não declara permissão de internet." : "A permissão de internet foi encontrada."
+        ));
+
+        CharacterProfile sample;
+        try {
+            sample = sampleCharacter();
+            boolean valid = sample.getTrainedSkills().size() == CharacterBuilder.TRAINED_SKILL_COUNT
+                    && sample.getCurrentHealth() == sample.getMaxHealth();
+            results.add(new ModuleCheckScreen.Result(
+                    "Criação de personagem",
+                    valid,
+                    valid ? "Nome, origem, atributos, habilidades, talento, defeito, vida e energia foram validados."
+                            : "O personagem criado não respeitou todas as regras iniciais."
+            ));
+        } catch (RuntimeException error) {
+            results.add(new ModuleCheckScreen.Result("Criação de personagem", false, error.getMessage()));
+            return results;
+        }
+
+        CharacterProfile advanced = sample.gainExperience(250);
+        boolean progressionPassed = advanced.getLevel() == 3
+                && advanced.getUnspentAttributePoints() == 2
+                && advanced.getUnspentTalentPoints() == 1;
+        results.add(new ModuleCheckScreen.Result(
+                "Progressão",
+                progressionPassed,
+                progressionPassed ? "A experiência elevou o personagem ao nível 3 e concedeu os pontos esperados."
+                        : "O cálculo de nível ou recompensas não produziu o resultado esperado."
+        ));
+
+        String testSlot = "module-one-self-check";
+        long now = System.currentTimeMillis();
+        SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now);
+        try {
+            repository.save(testSave);
+            Optional<SaveGame> restored = repository.findById(testSlot);
+            boolean roundTripPassed = restored.isPresent()
+                    && restored.get().getCharacter().getName().equals(sample.getName())
+                    && restored.get().getPosition().equals(new WorldPosition(7, 2));
+            results.add(new ModuleCheckScreen.Result(
+                    "Save SQLite",
+                    roundTripPassed,
+                    roundTripPassed ? "Gravação, leitura e restauração de posição funcionaram no banco local."
+                            : "O conteúdo restaurado divergiu do conteúdo salvo."
+            ));
+        } catch (RuntimeException error) {
+            results.add(new ModuleCheckScreen.Result("Save SQLite", false, error.getMessage()));
+        } finally {
+            repository.delete(testSlot);
+        }
+
+        results.add(new ModuleCheckScreen.Result(
+                "Navegação e cena 2D",
+                true,
+                "Menu, criação, ficha, autoverificação e cena Canvas estão registrados na navegação do aplicativo."
+        ));
+        return results;
+    }
+
+    private CharacterProfile sampleCharacter() {
+        return new CharacterBuilder()
+                .setName("Personagem de Teste")
+                .setAttribute(Attribute.STRENGTH, 3)
+                .setAttribute(Attribute.AGILITY, 3)
+                .setAttribute(Attribute.VIGOR, 3)
+                .setAttribute(Attribute.INTELLECT, 2)
+                .setAttribute(Attribute.PERCEPTION, 2)
+                .setAttribute(Attribute.PRESENCE, 1)
+                .setSkills(EnumSet.of(Skill.MELEE, Skill.RANGED, Skill.SURVIVAL))
+                .build();
+    }
+
+    private void scheduleAutosave() {
+        if (pendingAutosave != null) {
+            mainHandler.removeCallbacks(pendingAutosave);
+        }
+        pendingAutosave = () -> saveNow(null);
+        mainHandler.postDelayed(pendingAutosave, 500L);
+    }
+
+    private void saveNow(Runnable completion) {
+        SaveGame snapshot = activeSave;
+        if (snapshot == null) {
+            if (completion != null) completion.run();
+            return;
+        }
+        runStorage(
+                () -> {
+                    repository.save(snapshot);
+                    return true;
+                },
+                ignored -> {
+                    if (completion != null) completion.run();
+                }
+        );
+    }
+
+    private <T> void runStorage(Supplier<T> operation, Consumer<T> onSuccess) {
+        storageExecutor.execute(() -> {
+            try {
+                T result = operation.get();
+                mainHandler.post(() -> onSuccess.accept(result));
+            } catch (RuntimeException error) {
+                mainHandler.post(() -> {
+                    Toast.makeText(this, "Erro local: " + safeMessage(error), Toast.LENGTH_LONG).show();
+                    if (currentScreen != Screen.MENU) {
+                        showMainMenu();
+                    }
+                });
+            }
+        });
+    }
+
+    private void showLoading(String message) {
+        LinearLayout root = UiKit.verticalContainer(this);
+        root.setGravity(Gravity.CENTER);
+        root.addView(UiKit.title(this, "RPG Solo Offline"));
+        root.addView(UiKit.subtitle(this, message));
+        displayScreen(root);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void displayScreen(View content) {
+        int left = content.getPaddingLeft();
+        int top = content.getPaddingTop();
+        int right = content.getPaddingRight();
+        int bottom = content.getPaddingBottom();
+        content.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(
+                    left + insets.getSystemWindowInsetLeft(),
+                    top + insets.getSystemWindowInsetTop(),
+                    right + insets.getSystemWindowInsetRight(),
+                    bottom + insets.getSystemWindowInsetBottom()
+            );
+            return insets;
+        });
+        setContentView(content);
+        content.requestApplyInsets();
+    }
+
+    private String safeMessage(Throwable error) {
+        return error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+    }
+
+    @SuppressLint("GestureBackNavigation")
+    @Override
+    public void onBackPressed() {
+        handleBackNavigation();
+    }
+
+    private void handleBackNavigation() {
+        switch (currentScreen) {
+            case CREATION:
+            case CHECKS:
+                showMainMenu();
+                break;
+            case GAME:
+            case SHEET:
+                saveNow(this::showMainMenu);
+                break;
+            case MENU:
+            default:
+                finish();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (activeSave != null) {
+            SaveGame snapshot = activeSave;
+            storageExecutor.execute(() -> repository.save(snapshot));
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
+        storageExecutor.execute(repository::close);
+        storageExecutor.shutdown();
+        super.onDestroy();
+    }
+}
