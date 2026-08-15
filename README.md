@@ -2,7 +2,7 @@
 
 Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulo 1 concluído**. Os sistemas de regras, combate, exploração e campanha ainda não foram implementados.
+> Estado atual: **Módulos 1 e 2 concluídos**. Combate, exploração e campanha ainda não foram implementados.
 
 ## O que já funciona
 
@@ -10,6 +10,9 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - criação de personagem com nome e avatar 2D configurável;
 - 6 origens, 6 atributos, 12 habilidades, 4 talentos e 4 defeitos originais;
 - vida, energia, experiência, níveis e pontos de progressão;
+- testes de ação com d20, seis dificuldades e quatro resultados possíveis;
+- modificadores transparentes de atributo, treinamento, equipamento e condições acumuláveis;
+- rolador livre de d4, d6, d8, d10, d12 e d20;
 - cena 2D em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -24,11 +27,13 @@ Há um único jogador real e um único slot de save nesta etapa.
 |---|---|
 | `:app` | composição, navegação e ciclo de vida |
 | `:core:model` | regras de domínio e modelos imutáveis |
+| `:core:rules` | dados virtuais e resolução determinística de ações |
 | `:core:data` | serialização e persistência SQLite |
 | `:core:ui` | componentes visuais compartilhados e avatar 2D |
 | `:feature:menu` | menu principal |
 | `:feature:character` | criação e ficha do personagem |
 | `:feature:game` | primeira cena 2D navegável |
+| `:feature:rules` | laboratório interativo do sistema de regras |
 
 Mais detalhes estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). O escopo completo e a ordem dos próximos incrementos estão em [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -43,7 +48,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -64,8 +69,8 @@ Depois do build, a ausência da permissão de rede também pode ser conferida co
 ./scripts/verify-offline-apk.sh
 ```
 
-O próprio jogo oferece **Verificar Módulo 1** no menu para testar personagem, progressão, navegação, SQLite e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 e 2** no menu para testar personagem, progressão, regras, navegação, SQLite e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e o roteiro manual estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md) e [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
