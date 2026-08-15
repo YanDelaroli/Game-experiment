@@ -1,0 +1,48 @@
+package com.yandelaroli.rpgsolo.core.combat;
+
+import java.util.Objects;
+
+public final class GridPosition {
+    private final int x;
+    private final int y;
+
+    public GridPosition(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    public int getX() {
+        return x;
+    }
+
+    public int getY() {
+        return y;
+    }
+
+    public GridPosition translate(int deltaX, int deltaY) {
+        return new GridPosition(x + deltaX, y + deltaY);
+    }
+
+    public int distanceTo(GridPosition other) {
+        Objects.requireNonNull(other, "A outra posição é obrigatória.");
+        return Math.abs(x - other.x) + Math.abs(y - other.y);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) return true;
+        if (!(other instanceof GridPosition)) return false;
+        GridPosition position = (GridPosition) other;
+        return x == position.x && y == position.y;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(x, y);
+    }
+
+    @Override
+    public String toString() {
+        return (x + 1) + ", " + (y + 1);
+    }
+}

@@ -16,6 +16,10 @@ import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 import com.yandelaroli.rpgsolo.core.data.SQLiteSaveGameRepository;
+import com.yandelaroli.rpgsolo.core.combat.CombatAbility;
+import com.yandelaroli.rpgsolo.core.combat.CombatCommandResult;
+import com.yandelaroli.rpgsolo.core.combat.CombatEngine;
+import com.yandelaroli.rpgsolo.core.combat.CombatScenarioFactory;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
@@ -32,6 +36,7 @@ import com.yandelaroli.rpgsolo.core.rules.RuleEngine;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 import com.yandelaroli.rpgsolo.feature.character.CharacterCreationScreen;
 import com.yandelaroli.rpgsolo.feature.character.CharacterSheetScreen;
+import com.yandelaroli.rpgsolo.feature.combat.CombatScreen;
 import com.yandelaroli.rpgsolo.feature.game.GameScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
@@ -46,7 +51,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class MainActivity extends Activity {
-    private enum Screen { MENU, CREATION, GAME, SHEET, RULES, CHECKS }
+    private enum Screen { MENU, CREATION, GAME, SHEET, RULES, COMBAT, CHECKS }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
@@ -183,6 +188,11 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onOpenCombat() {
+                showCombat();
+            }
+
+            @Override
             public void onSaveRequested() {
                 saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
             }
@@ -209,6 +219,16 @@ public final class MainActivity extends Activity {
         currentScreen = Screen.RULES;
         navigationToken++;
         displayScreen(new RulesScreen(this, activeSave.getCharacter()).create(new RulesScreen.Listener() {
+            @Override public void onBackToGame() { showGame(); }
+            @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+        }));
+    }
+
+    private void showCombat() {
+        if (activeSave == null) return;
+        currentScreen = Screen.COMBAT;
+        navigationToken++;
+        displayScreen(new CombatScreen(this, activeSave.getCharacter()).create(new CombatScreen.Listener() {
             @Override public void onBackToGame() { showGame(); }
             @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
         }));
@@ -306,6 +326,29 @@ public final class MainActivity extends Activity {
                         : "O teste determinístico do motor de regras divergiu do resultado esperado."
         ));
 
+        CombatEngine combat = CombatScenarioFactory.createTraining(sample, sides -> sides);
+        boolean combatMoved = combat.movePlayer(1, 0).isAccepted()
+                && combat.movePlayer(1, 0).isAccepted();
+        combat.endPlayerTurn();
+        CombatCommandResult approach = combat.movePlayer(0, 1);
+        CombatCommandResult attack = combat.performPlayerAbility(
+                CombatAbility.MELEE_STRIKE,
+                CombatScenarioFactory.MIREFANG_ID
+        );
+        boolean combatPassed = combatMoved
+                && approach.isAccepted()
+                && attack.isAccepted()
+                && combat.getRound() == 2
+                && combat.findUnit(CombatScenarioFactory.MIREFANG_ID)
+                        .map(unit -> !unit.isAlive())
+                        .orElse(false);
+        results.add(new ModuleCheckScreen.Result(
+                "Combate 2D por turnos",
+                combatPassed,
+                combatPassed ? "Movimento, troca de turno, IA, ataque crítico e derrota de unidade funcionaram."
+                        : "A simulação determinística da arena não produziu o estado esperado."
+        ));
+
         String testSlot = "module-one-self-check";
         long now = System.currentTimeMillis();
         SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now);
@@ -330,7 +373,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, autoverificação e cena Canvas estão registrados na navegação do aplicativo."
+                "Menu, criação, ficha, regras, combate, autoverificação e cena Canvas estão registrados na navegação do aplicativo."
         ));
         return results;
     }
@@ -434,6 +477,7 @@ public final class MainActivity extends Activity {
                 break;
             case SHEET:
             case RULES:
+            case COMBAT:
                 showGame();
                 break;
             case GAME:

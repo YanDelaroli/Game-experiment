@@ -18,6 +18,7 @@ public final class GameScreen {
         void onPositionChanged(WorldPosition position);
         void onOpenCharacterSheet();
         void onOpenRules();
+        void onOpenCombat();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -93,7 +94,11 @@ public final class GameScreen {
         noteCard.addView(UiKit.body(context, "Esta cena valida a renderização 2D, o movimento em grade e a persistência da posição. Exploração, colisões e mapas chegam no módulo próprio."));
         root.addView(noteCard);
 
-        Button rulesButton = UiKit.primaryButton(context, "Testar ações e dados");
+        Button combatButton = UiKit.primaryButton(context, "Entrar na arena de combate");
+        combatButton.setOnClickListener(view -> listener.onOpenCombat());
+        root.addView(combatButton);
+
+        Button rulesButton = UiKit.secondaryButton(context, "Testar ações e dados");
         rulesButton.setOnClickListener(view -> listener.onOpenRules());
         root.addView(rulesButton);
 

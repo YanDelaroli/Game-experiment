@@ -131,6 +131,12 @@ public class RuleEngineTest {
         assertEquals(2, RuleEngine.attributeModifierFor(4));
     }
 
+    @Test
+    public void genericOutcomeCanBeReusedByOtherSystems() {
+        assertEquals(ActionOutcome.SUCCESS, RuleEngine.determineOutcome(12, 15, 15));
+        assertEquals(ActionOutcome.CRITICAL_FAILURE, RuleEngine.determineOutcome(1, 30, 10));
+    }
+
     private CharacterProfile trainedCharacter() {
         return new CharacterBuilder()
                 .setName("Ari")
