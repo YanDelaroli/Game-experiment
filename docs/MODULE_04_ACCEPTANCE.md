@@ -32,12 +32,12 @@ Locais não descobertos aparecem como `?`. Depois da descoberta, o mapa usa `C` 
 
 ## Persistência e compatibilidade
 
-O payload do save passou para `schemaVersion = 2` e grava um `ExplorationProgress` imutável. O leitor aceita o schema 1: ele preserva personagem e posição existentes e cria o progresso inicial da exploração sem apagar o slot.
+O payload do save passou para `schemaVersion = 2` e grava um `ExplorationProgress` imutável. O leitor aceita o schema 1: ele preserva personagem e posição existentes e cria o progresso inicial da exploração sem apagar o slot. O codec usa a mesma implementação JSON no Android e nos testes JVM, tornando a migração reproduzível sem depender de um aparelho.
 
 ## Verificações automatizadas
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ./scripts/verify-offline-apk.sh
 ```
 
@@ -51,7 +51,7 @@ Os 22 testes do núcleo de exploração cobrem:
 - horas, células visitadas e descobertas sem duplicação;
 - eventos, retomada de progresso e limite do histórico.
 
-Quatro testes adicionais no modelo cobrem a imutabilidade do progresso e sua separação da posição da cena anterior. A suíte completa possui 70 testes unitários de domínio. A autoverificação do menu também viaja de forma determinística, gera eventos, descobre um ponto de interesse e faz o ciclo do progresso pelo SQLite.
+Quatro testes adicionais no modelo cobrem a imutabilidade do progresso e sua separação da posição da cena anterior. Outros quatro testes de dados executam a migração real do schema 1, o ciclo completo do schema 2 e a rejeição de versões futuras ou payloads incompletos. A suíte completa possui 74 testes automatizados. A autoverificação do menu também viaja de forma determinística, gera eventos, descobre um ponto de interesse e faz o ciclo do progresso pelo SQLite.
 
 ## Roteiro manual em aparelho ou emulador
 
@@ -73,4 +73,4 @@ Os locais ainda não possuem interiores. Eventos não iniciam combate, missões 
 
 ## Condição para iniciar o Módulo 5
 
-O APK deve compilar, o lint e os 70 testes devem permanecer verdes, saves novos precisam restaurar o progresso, saves do schema anterior precisam continuar legíveis e nenhuma permissão de rede pode aparecer no APK.
+O APK deve compilar, o lint e os 74 testes devem permanecer verdes, saves novos precisam restaurar o progresso, saves do schema anterior precisam continuar legíveis e nenhuma permissão de rede pode aparecer no APK.

@@ -99,7 +99,7 @@ Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mec
 4. Movimento agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 2`. O leitor continua aceitando `schemaVersion = 1` e cria um progresso inicial de exploração a partir da posição antiga, sem apagar o personagem.
+O JSON possui `schemaVersion = 2`. O leitor continua aceitando `schemaVersion = 1` e cria um progresso inicial de exploração a partir da posição antiga, sem apagar o personagem. O codec usa Gson tanto no Android quanto nos testes JVM; uma fixture legada verifica a migração completa em cada execução da CI.
 
 ## Limites desta entrega
 
