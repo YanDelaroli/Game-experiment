@@ -2,6 +2,7 @@ package com.yandelaroli.rpgsolo.core.model;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -24,5 +25,21 @@ public class SaveGameTest {
                 .move(99, 99, 11, 7);
 
         assertEquals(new WorldPosition(11, 7), edge);
+    }
+
+    @Test
+    public void explorationProgressIsIndependentFromCampPosition() {
+        SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
+        ExplorationProgress traveled = original.getExplorationProgress().arriveAt(
+                new WorldPosition(6, 4),
+                "lantern-bridge",
+                2,
+                true
+        );
+        SaveGame updated = original.withExplorationProgress(traveled);
+
+        assertEquals(new WorldPosition(5, 4), updated.getPosition());
+        assertEquals(new WorldPosition(6, 4), updated.getExplorationProgress().getCurrentPosition());
+        assertTrue(updated.getExplorationProgress().hasDiscoveredLocation("lantern-bridge"));
     }
 }

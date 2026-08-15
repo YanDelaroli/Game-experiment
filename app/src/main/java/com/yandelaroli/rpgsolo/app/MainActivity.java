@@ -20,9 +20,13 @@ import com.yandelaroli.rpgsolo.core.combat.CombatAbility;
 import com.yandelaroli.rpgsolo.core.combat.CombatCommandResult;
 import com.yandelaroli.rpgsolo.core.combat.CombatEngine;
 import com.yandelaroli.rpgsolo.core.combat.CombatScenarioFactory;
+import com.yandelaroli.rpgsolo.core.exploration.ExplorationEngine;
+import com.yandelaroli.rpgsolo.core.exploration.ExplorationWorldFactory;
+import com.yandelaroli.rpgsolo.core.exploration.TravelResult;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
@@ -37,6 +41,7 @@ import com.yandelaroli.rpgsolo.core.ui.UiKit;
 import com.yandelaroli.rpgsolo.feature.character.CharacterCreationScreen;
 import com.yandelaroli.rpgsolo.feature.character.CharacterSheetScreen;
 import com.yandelaroli.rpgsolo.feature.combat.CombatScreen;
+import com.yandelaroli.rpgsolo.feature.exploration.ExplorationScreen;
 import com.yandelaroli.rpgsolo.feature.game.GameScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
@@ -51,7 +56,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class MainActivity extends Activity {
-    private enum Screen { MENU, CREATION, GAME, SHEET, RULES, COMBAT, CHECKS }
+    private enum Screen { MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, CHECKS }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
@@ -90,6 +95,11 @@ public final class MainActivity extends Activity {
                             ? activeSave.getCharacter().getName() + " • nível " + activeSave.getCharacter().getLevel()
                                 + "\nPosição salva: " + (activeSave.getPosition().getX() + 1)
                                 + ", " + (activeSave.getPosition().getY() + 1)
+                                + "\nExploração: "
+                                + (activeSave.getExplorationProgress().getCurrentPosition().getX() + 1)
+                                + ", " + (activeSave.getExplorationProgress().getCurrentPosition().getY() + 1)
+                                + " • " + activeSave.getExplorationProgress().getDiscoveredLocationIds().size()
+                                + " locais"
                             : "";
                     displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
                         @Override public void onNewGame() { confirmNewGame(); }
@@ -193,6 +203,11 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onOpenExploration() {
+                showExploration();
+            }
+
+            @Override
             public void onSaveRequested() {
                 saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
             }
@@ -234,10 +249,30 @@ public final class MainActivity extends Activity {
         }));
     }
 
+    private void showExploration() {
+        if (activeSave == null) return;
+        currentScreen = Screen.EXPLORATION;
+        navigationToken++;
+        displayScreen(new ExplorationScreen(
+                this,
+                activeSave.getCharacter(),
+                activeSave.getExplorationProgress()
+        ).create(new ExplorationScreen.Listener() {
+            @Override
+            public void onProgressChanged(ExplorationProgress progress) {
+                activeSave = activeSave.withExplorationProgress(progress);
+                scheduleAutosave();
+            }
+
+            @Override public void onBackToGame() { showGame(); }
+            @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+        }));
+    }
+
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem e a posição salva neste aparelho.")
+                .setMessage("Esta ação remove o personagem, as posições e as descobertas salvas neste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -349,19 +384,42 @@ public final class MainActivity extends Activity {
                         : "A simulação determinística da arena não produziu o estado esperado."
         ));
 
-        String testSlot = "module-one-self-check";
+        ExplorationEngine exploration = ExplorationWorldFactory.createEngine(
+                ExplorationProgress.initial(ExplorationWorldFactory.STARTING_POSITION),
+                sides -> 1
+        );
+        TravelResult firstTravel = exploration.move(1, 0);
+        TravelResult secondTravel = exploration.move(1, 0);
+        boolean explorationPassed = firstTravel.isAccepted()
+                && firstTravel.getEvent().isPresent()
+                && secondTravel.isAccepted()
+                && exploration.getMap().getRegions().size() == 4
+                && exploration.getProgress().getCurrentPosition().equals(new WorldPosition(7, 4))
+                && exploration.getProgress().hasDiscoveredLocation(ExplorationWorldFactory.LANTERN_BRIDGE_ID)
+                && exploration.getProgress().getEventCount() == 2;
+        results.add(new ModuleCheckScreen.Result(
+                "Exploração e viagens",
+                explorationPassed,
+                explorationPassed
+                        ? "Mapa, regiões, deslocamento, descoberta de local e eventos regionais funcionaram."
+                        : "A simulação determinística de exploração divergiu do estado esperado."
+        ));
+
+        String testSlot = "module-self-check";
         long now = System.currentTimeMillis();
-        SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now);
+        SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now)
+                .withExplorationProgress(exploration.getProgress());
         try {
             repository.save(testSave);
             Optional<SaveGame> restored = repository.findById(testSlot);
             boolean roundTripPassed = restored.isPresent()
                     && restored.get().getCharacter().getName().equals(sample.getName())
-                    && restored.get().getPosition().equals(new WorldPosition(7, 2));
+                    && restored.get().getPosition().equals(new WorldPosition(7, 2))
+                    && restored.get().getExplorationProgress().equals(exploration.getProgress());
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Gravação, leitura e restauração de posição funcionaram no banco local."
+                    roundTripPassed ? "Personagem, posições e progresso da exploração foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -373,7 +431,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, autoverificação e cena Canvas estão registrados na navegação do aplicativo."
+                "Menu, criação, ficha, regras, combate, exploração, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -478,6 +536,7 @@ public final class MainActivity extends Activity {
             case SHEET:
             case RULES:
             case COMBAT:
+            case EXPLORATION:
                 showGame();
                 break;
             case GAME:

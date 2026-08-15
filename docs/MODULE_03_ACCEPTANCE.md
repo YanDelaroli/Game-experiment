@@ -33,7 +33,7 @@ O personagem usa vida e energia máximas de sua ficha. Força e treino em combat
 ## Verificações automatizadas
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:combat:test :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :app:lintDebug :app:assembleDebug
 ./scripts/verify-offline-apk.sh
 ```
 
@@ -63,7 +63,7 @@ Somados aos testes dos módulos anteriores, são 44 testes unitários de domíni
 - [ ] Sofrer sangramento ou veneno, usar **Primeiros socorros** e conferir cura e remoção.
 - [ ] Encerrar turnos e observar a IA atacar à distância, aproximar-se e atacar adjacente.
 - [ ] Concluir uma vitória e reiniciar o treinamento.
-- [ ] Executar **Verificar os Módulos 1, 2 e 3** no menu.
+- [ ] Executar **Verificar os Módulos 1, 2, 3 e 4** no menu.
 - [ ] Repetir em modo avião e confirmar que nenhuma função é perdida.
 
 ## Fora de escopo

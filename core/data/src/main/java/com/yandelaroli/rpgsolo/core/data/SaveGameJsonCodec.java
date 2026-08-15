@@ -1,8 +1,14 @@
 package com.yandelaroli.rpgsolo.core.data;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
@@ -10,136 +16,193 @@ import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.Talent;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 final class SaveGameJsonCodec {
-    private static final int SCHEMA_VERSION = 1;
+    private static final Gson GSON = new Gson();
+    private static final int SCHEMA_VERSION = 2;
+    private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
-        try {
-            JSONObject root = new JSONObject();
-            root.put("schemaVersion", SCHEMA_VERSION);
-            root.put("slotId", saveGame.getSlotId());
-            root.put("lastScreen", saveGame.getLastScreen());
-            root.put("createdAt", saveGame.getCreatedAtEpochMillis());
-            root.put("updatedAt", saveGame.getUpdatedAtEpochMillis());
-            root.put("position", encodePosition(saveGame.getPosition()));
-            root.put("character", encodeCharacter(saveGame.getCharacter()));
-            return root.toString();
-        } catch (JSONException error) {
-            throw new SaveStorageException("Não foi possível preparar o save.", error);
-        }
+        JsonObject root = new JsonObject();
+        root.addProperty("schemaVersion", SCHEMA_VERSION);
+        root.addProperty("slotId", saveGame.getSlotId());
+        root.addProperty("lastScreen", saveGame.getLastScreen());
+        root.addProperty("createdAt", saveGame.getCreatedAtEpochMillis());
+        root.addProperty("updatedAt", saveGame.getUpdatedAtEpochMillis());
+        root.add("position", encodePosition(saveGame.getPosition()));
+        root.add("exploration", encodeExploration(saveGame.getExplorationProgress()));
+        root.add("character", encodeCharacter(saveGame.getCharacter()));
+        return GSON.toJson(root);
     }
 
     SaveGame decode(String payload) {
         try {
-            JSONObject root = new JSONObject(payload);
-            int version = root.getInt("schemaVersion");
-            if (version != SCHEMA_VERSION) {
+            JsonObject root = JsonParser.parseString(payload).getAsJsonObject();
+            int version = required(root, "schemaVersion").getAsInt();
+            if (version < OLDEST_SUPPORTED_SCHEMA_VERSION || version > SCHEMA_VERSION) {
                 throw new SaveStorageException("Versão de save ainda não suportada: " + version);
             }
 
-            JSONObject positionJson = root.getJSONObject("position");
-            WorldPosition position = new WorldPosition(positionJson.getInt("x"), positionJson.getInt("y"));
-            CharacterProfile character = decodeCharacter(root.getJSONObject("character"));
+            JsonObject positionJson = required(root, "position").getAsJsonObject();
+            WorldPosition position = decodePosition(positionJson);
+            CharacterProfile character = decodeCharacter(required(root, "character").getAsJsonObject());
+            ExplorationProgress exploration = version >= 2 && root.has("exploration")
+                    ? decodeExploration(required(root, "exploration").getAsJsonObject())
+                    : ExplorationProgress.initial(position);
 
             return new SaveGame(
-                    root.getString("slotId"),
+                    required(root, "slotId").getAsString(),
                     character,
                     position,
-                    root.optString("lastScreen", "game"),
-                    root.getLong("createdAt"),
-                    root.getLong("updatedAt")
+                    exploration,
+                    optionalString(root, "lastScreen", "game"),
+                    required(root, "createdAt").getAsLong(),
+                    required(root, "updatedAt").getAsLong()
             );
-        } catch (JSONException | IllegalArgumentException error) {
+        } catch (SaveStorageException error) {
+            throw error;
+        } catch (RuntimeException error) {
             throw new SaveStorageException("O save local está corrompido ou incompleto.", error);
         }
     }
 
-    private JSONObject encodeCharacter(CharacterProfile character) throws JSONException {
-        JSONObject attributes = new JSONObject();
+    private JsonObject encodeCharacter(CharacterProfile character) {
+        JsonObject attributes = new JsonObject();
         for (Attribute attribute : Attribute.values()) {
-            attributes.put(attribute.name(), character.getBaseAttribute(attribute));
+            attributes.addProperty(attribute.name(), character.getBaseAttribute(attribute));
         }
 
-        JSONArray skills = new JSONArray();
+        JsonArray skills = new JsonArray();
         for (Skill skill : character.getTrainedSkills()) {
-            skills.put(skill.name());
+            skills.add(skill.name());
         }
 
         Appearance appearance = character.getAppearance();
-        JSONObject appearanceJson = new JSONObject();
-        appearanceJson.put("bodyType", appearance.getBodyType().name());
-        appearanceJson.put("skinTone", appearance.getSkinTone().name());
-        appearanceJson.put("hairStyle", appearance.getHairStyle().name());
-        appearanceJson.put("hairColor", appearance.getHairColor().name());
+        JsonObject appearanceJson = new JsonObject();
+        appearanceJson.addProperty("bodyType", appearance.getBodyType().name());
+        appearanceJson.addProperty("skinTone", appearance.getSkinTone().name());
+        appearanceJson.addProperty("hairStyle", appearance.getHairStyle().name());
+        appearanceJson.addProperty("hairColor", appearance.getHairColor().name());
 
-        JSONObject json = new JSONObject();
-        json.put("id", character.getId());
-        json.put("name", character.getName());
-        json.put("appearance", appearanceJson);
-        json.put("origin", character.getOrigin().name());
-        json.put("attributes", attributes);
-        json.put("skills", skills);
-        json.put("talent", character.getTalent().name());
-        json.put("flaw", character.getFlaw().name());
-        json.put("level", character.getLevel());
-        json.put("experience", character.getExperience());
-        json.put("unspentAttributePoints", character.getUnspentAttributePoints());
-        json.put("unspentTalentPoints", character.getUnspentTalentPoints());
-        json.put("currentHealth", character.getCurrentHealth());
-        json.put("currentEnergy", character.getCurrentEnergy());
+        JsonObject json = new JsonObject();
+        json.addProperty("id", character.getId());
+        json.addProperty("name", character.getName());
+        json.add("appearance", appearanceJson);
+        json.addProperty("origin", character.getOrigin().name());
+        json.add("attributes", attributes);
+        json.add("skills", skills);
+        json.addProperty("talent", character.getTalent().name());
+        json.addProperty("flaw", character.getFlaw().name());
+        json.addProperty("level", character.getLevel());
+        json.addProperty("experience", character.getExperience());
+        json.addProperty("unspentAttributePoints", character.getUnspentAttributePoints());
+        json.addProperty("unspentTalentPoints", character.getUnspentTalentPoints());
+        json.addProperty("currentHealth", character.getCurrentHealth());
+        json.addProperty("currentEnergy", character.getCurrentEnergy());
         return json;
     }
 
-    private CharacterProfile decodeCharacter(JSONObject json) throws JSONException {
-        JSONObject appearanceJson = json.getJSONObject("appearance");
+    private CharacterProfile decodeCharacter(JsonObject json) {
+        JsonObject appearanceJson = required(json, "appearance").getAsJsonObject();
         Appearance appearance = new Appearance(
-                Appearance.BodyType.valueOf(appearanceJson.getString("bodyType")),
-                Appearance.SkinTone.valueOf(appearanceJson.getString("skinTone")),
-                Appearance.HairStyle.valueOf(appearanceJson.getString("hairStyle")),
-                Appearance.HairColor.valueOf(appearanceJson.getString("hairColor"))
+                Appearance.BodyType.valueOf(required(appearanceJson, "bodyType").getAsString()),
+                Appearance.SkinTone.valueOf(required(appearanceJson, "skinTone").getAsString()),
+                Appearance.HairStyle.valueOf(required(appearanceJson, "hairStyle").getAsString()),
+                Appearance.HairColor.valueOf(required(appearanceJson, "hairColor").getAsString())
         );
 
         EnumMap<Attribute, Integer> attributes = new EnumMap<>(Attribute.class);
-        JSONObject attributesJson = json.getJSONObject("attributes");
+        JsonObject attributesJson = required(json, "attributes").getAsJsonObject();
         for (Attribute attribute : Attribute.values()) {
-            attributes.put(attribute, attributesJson.getInt(attribute.name()));
+            attributes.put(attribute, required(attributesJson, attribute.name()).getAsInt());
         }
 
         EnumSet<Skill> skills = EnumSet.noneOf(Skill.class);
-        JSONArray skillsJson = json.getJSONArray("skills");
-        for (int index = 0; index < skillsJson.length(); index++) {
-            skills.add(Skill.valueOf(skillsJson.getString(index)));
+        JsonArray skillsJson = required(json, "skills").getAsJsonArray();
+        for (JsonElement skill : skillsJson) {
+            skills.add(Skill.valueOf(skill.getAsString()));
         }
 
         return CharacterProfile.restore(
-                json.getString("id"),
-                json.getString("name"),
+                required(json, "id").getAsString(),
+                required(json, "name").getAsString(),
                 appearance,
-                Origin.valueOf(json.getString("origin")),
+                Origin.valueOf(required(json, "origin").getAsString()),
                 attributes,
                 skills,
-                Talent.valueOf(json.getString("talent")),
-                Flaw.valueOf(json.getString("flaw")),
-                json.getInt("level"),
-                json.getInt("experience"),
-                json.getInt("unspentAttributePoints"),
-                json.getInt("unspentTalentPoints"),
-                json.getInt("currentHealth"),
-                json.getInt("currentEnergy")
+                Talent.valueOf(required(json, "talent").getAsString()),
+                Flaw.valueOf(required(json, "flaw").getAsString()),
+                required(json, "level").getAsInt(),
+                required(json, "experience").getAsInt(),
+                required(json, "unspentAttributePoints").getAsInt(),
+                required(json, "unspentTalentPoints").getAsInt(),
+                required(json, "currentHealth").getAsInt(),
+                required(json, "currentEnergy").getAsInt()
         );
     }
 
-    private JSONObject encodePosition(WorldPosition position) throws JSONException {
-        JSONObject json = new JSONObject();
-        json.put("x", position.getX());
-        json.put("y", position.getY());
+    private JsonObject encodePosition(WorldPosition position) {
+        JsonObject json = new JsonObject();
+        json.addProperty("x", position.getX());
+        json.addProperty("y", position.getY());
         return json;
+    }
+
+    private WorldPosition decodePosition(JsonObject json) {
+        return new WorldPosition(required(json, "x").getAsInt(), required(json, "y").getAsInt());
+    }
+
+    private JsonObject encodeExploration(ExplorationProgress progress) {
+        JsonObject json = new JsonObject();
+        json.add("currentPosition", encodePosition(progress.getCurrentPosition()));
+        json.add("visitedCells", encodeStrings(progress.getVisitedCellKeys()));
+        json.add("discoveredLocations", encodeStrings(progress.getDiscoveredLocationIds()));
+        json.addProperty("traveledHours", progress.getTraveledHours());
+        json.addProperty("eventCount", progress.getEventCount());
+        return json;
+    }
+
+    private ExplorationProgress decodeExploration(JsonObject json) {
+        return ExplorationProgress.restore(
+                decodePosition(required(json, "currentPosition").getAsJsonObject()),
+                decodeStrings(required(json, "visitedCells").getAsJsonArray()),
+                decodeStrings(required(json, "discoveredLocations").getAsJsonArray()),
+                optionalInt(json, "traveledHours", 0),
+                optionalInt(json, "eventCount", 0)
+        );
+    }
+
+    private JsonArray encodeStrings(Set<String> values) {
+        JsonArray json = new JsonArray();
+        for (String value : values) json.add(value);
+        return json;
+    }
+
+    private Set<String> decodeStrings(JsonArray json) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (JsonElement value : json) values.add(value.getAsString());
+        return values;
+    }
+
+    private static JsonElement required(JsonObject json, String key) {
+        JsonElement value = json.get(key);
+        if (value == null || value.isJsonNull()) {
+            throw new IllegalArgumentException("Campo obrigatório ausente: " + key);
+        }
+        return value;
+    }
+
+    private static String optionalString(JsonObject json, String key, String fallback) {
+        JsonElement value = json.get(key);
+        return value == null || value.isJsonNull() ? fallback : value.getAsString();
+    }
+
+    private static int optionalInt(JsonObject json, String key, int fallback) {
+        JsonElement value = json.get(key);
+        return value == null || value.isJsonNull() ? fallback : value.getAsInt();
     }
 }

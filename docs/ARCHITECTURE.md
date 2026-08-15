@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1, 2 e 3
+# Arquitetura dos Módulos 1, 2, 3 e 4
 
 ## Princípios
 
@@ -6,9 +6,10 @@
 - **Domínio independente:** `:core:model` é Java puro e pode ser testado sem Android.
 - **Regras reproduzíveis:** `:core:rules` recebe uma fonte de dados por contrato, permitindo testes com resultados fixos.
 - **Combate isolado:** `:core:combat` é Java puro, reutiliza a resolução de d20 e não depende de Android nem da interface.
+- **Exploração isolada:** `:core:exploration` é Java puro; mapa, viagem e eventos não dependem de Android nem de conteúdo narrativo.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
-- **Incrementos substituíveis:** o `Canvas` atual é uma cena testável, não uma campanha disfarçada. Combate e exploração ganharão módulos próprios.
+- **Incrementos substituíveis:** arena e mapa são sistemas testáveis, não uma campanha disfarçada; conteúdo narrativo será conectado depois.
 
 ## Dependências
 
@@ -20,10 +21,12 @@ flowchart TD
     game[":feature:game"]
     rulesFeature[":feature:rules"]
     combatFeature[":feature:combat"]
+    explorationFeature[":feature:exploration"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
     combat[":core:combat"]
+    exploration[":core:exploration"]
     model[":core:model"]
 
     app --> menu
@@ -31,6 +34,7 @@ flowchart TD
     app --> game
     app --> rulesFeature
     app --> combatFeature
+    app --> explorationFeature
     app --> data
     app --> rules
     menu --> ui
@@ -44,6 +48,10 @@ flowchart TD
     combatFeature --> ui
     combat --> rules
     combat --> model
+    explorationFeature --> exploration
+    explorationFeature --> ui
+    exploration --> rules
+    exploration --> model
     rules --> model
     ui --> model
     data --> model
@@ -72,16 +80,27 @@ A interface usa `RandomDiceRoller`; os testes injetam valores fixos ou sementes 
 
 A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, energia e inimigos não são gravados no save nesta entrega; essa separação evita antecipar memória de mundo, inventário e campanha.
 
+## Fluxo da exploração
+
+1. `ExplorationWorldFactory` monta o mapa estático de 12 por 8, suas quatro regiões, terrenos, locais e tabelas de eventos.
+2. `ExplorationEngine` recebe o progresso salvo e valida movimento cardinal, bordas e terreno intransponível.
+3. Uma viagem válida soma as horas do terreno, marca a célula visitada e descobre o local presente nela.
+4. `TravelEventTable` usa d6 injetável para decidir e selecionar um evento da região de destino.
+5. `ExplorationScreen` apresenta status, inspeção, descobertas e histórico; `ExplorationMapView` apenas desenha e traduz toques em células.
+6. Cada mudança produz um novo `ExplorationProgress`, integrado ao autosave por `MainActivity`.
+
+Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mecânicas. Isso mantém o mapa independente do motor narrativo do próximo módulo.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal e a posição inicial.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena e o progresso inicial de exploração.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
 4. Movimento agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 1`. Migrações futuras devem manter compatibilidade com saves existentes.
+O JSON possui `schemaVersion = 2`. O leitor continua aceitando `schemaVersion = 1` e cria um progresso inicial de exploração a partir da posição antiga, sem apagar o personagem. O codec usa Gson tanto no Android quanto nos testes JVM; uma fixture legada verifica a migração completa em cada execução da CI.
 
 ## Limites desta entrega
 
-A cena livre confirma renderização e movimento, mas ainda não representa o sistema de exploração. O combate usa uma arena de treinamento independente, sem obstáculos, iniciativa variável, inventário ou recompensas. A progressão possui cálculo e persistência, mas distribuição de pontos e especializações pertencem ao módulo específico. O banco possui o save mínimo; tabelas de inventário, missões, NPCs e memória do mundo serão acrescentadas quando seus domínios existirem.
+O mapa possui locais examináveis, mas não interiores navegáveis, missões, recompensas nem encontros conectados ao combate. Os eventos são apenas registros de viagem. O combate continua como arena de treinamento independente. Tabelas de inventário, missões, NPCs e memória do mundo serão acrescentadas quando seus domínios existirem.
