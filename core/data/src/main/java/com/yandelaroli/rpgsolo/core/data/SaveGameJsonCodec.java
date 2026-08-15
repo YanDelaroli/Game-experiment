@@ -11,6 +11,7 @@ import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
 import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
+import com.yandelaroli.rpgsolo.core.model.EquipmentSlot;
 import com.yandelaroli.rpgsolo.core.model.FactionConflictState;
 import com.yandelaroli.rpgsolo.core.model.FactionConflictStatus;
 import com.yandelaroli.rpgsolo.core.model.FactionEvent;
@@ -19,6 +20,9 @@ import com.yandelaroli.rpgsolo.core.model.FactionMissionStatus;
 import com.yandelaroli.rpgsolo.core.model.FactionProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
 import com.yandelaroli.rpgsolo.core.model.ImportantDecision;
+import com.yandelaroli.rpgsolo.core.model.InventoryEvent;
+import com.yandelaroli.rpgsolo.core.model.InventoryEventType;
+import com.yandelaroli.rpgsolo.core.model.InventoryProgress;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcObjectiveStatus;
 import com.yandelaroli.rpgsolo.core.model.NpcRelationshipEvent;
@@ -49,7 +53,7 @@ import java.util.Set;
 
 final class SaveGameJsonCodec {
     private static final Gson GSON = new Gson();
-    private static final int SCHEMA_VERSION = 6;
+    private static final int SCHEMA_VERSION = 7;
     private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
@@ -65,6 +69,7 @@ final class SaveGameJsonCodec {
         root.add("worldMemory", encodeWorldMemory(saveGame.getWorldMemory()));
         root.add("npcRoster", encodeNpcRoster(saveGame.getNpcRosterProgress()));
         root.add("factions", encodeFactionProgress(saveGame.getFactionProgress()));
+        root.add("inventory", encodeInventoryProgress(saveGame.getInventoryProgress()));
         root.add("character", encodeCharacter(saveGame.getCharacter()));
         return GSON.toJson(root);
     }
@@ -95,6 +100,9 @@ final class SaveGameJsonCodec {
             FactionProgress factionProgress = version >= 6 && root.has("factions")
                     ? decodeFactionProgress(required(root, "factions").getAsJsonObject())
                     : FactionProgress.empty();
+            InventoryProgress inventoryProgress = version >= 7 && root.has("inventory")
+                    ? decodeInventoryProgress(required(root, "inventory").getAsJsonObject())
+                    : InventoryProgress.empty();
 
             return new SaveGame(
                     required(root, "slotId").getAsString(),
@@ -105,6 +113,7 @@ final class SaveGameJsonCodec {
                     worldMemory,
                     npcRoster,
                     factionProgress,
+                    inventoryProgress,
                     optionalString(root, "lastScreen", "game"),
                     required(root, "createdAt").getAsLong(),
                     required(root, "updatedAt").getAsLong()
@@ -564,6 +573,74 @@ final class SaveGameJsonCodec {
                 conflicts,
                 consequences,
                 decodeStrings(required(json, "resolvedActions").getAsJsonArray()),
+                history
+        );
+    }
+
+    private JsonObject encodeInventoryProgress(InventoryProgress progress) {
+        JsonObject json = new JsonObject();
+        JsonObject quantities = new JsonObject();
+        for (Map.Entry<String, Integer> entry : progress.getQuantities().entrySet()) {
+            quantities.addProperty(entry.getKey(), entry.getValue());
+        }
+        json.add("quantities", quantities);
+
+        JsonObject equipment = new JsonObject();
+        for (Map.Entry<EquipmentSlot, String> entry : progress.getEquippedItems().entrySet()) {
+            equipment.addProperty(entry.getKey().name(), entry.getValue());
+        }
+        json.add("equipment", equipment);
+        json.add("discoveredItems", encodeStrings(progress.getDiscoveredItemIds()));
+
+        JsonArray history = new JsonArray();
+        for (InventoryEvent event : progress.getHistory()) {
+            JsonObject eventJson = new JsonObject();
+            eventJson.addProperty("sequence", event.getSequence());
+            eventJson.addProperty("type", event.getType().name());
+            eventJson.addProperty("itemId", event.getItemId());
+            eventJson.addProperty("sourceId", event.getSourceId());
+            eventJson.addProperty("slot", event.getSlot().map(Enum::name).orElse(""));
+            eventJson.addProperty("quantityBefore", event.getQuantityBefore());
+            eventJson.addProperty("quantityAfter", event.getQuantityAfter());
+            eventJson.addProperty("summary", event.getSummary());
+            history.add(eventJson);
+        }
+        json.add("history", history);
+        return json;
+    }
+
+    private InventoryProgress decodeInventoryProgress(JsonObject json) {
+        LinkedHashMap<String, Integer> quantities = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry
+                : required(json, "quantities").getAsJsonObject().entrySet()) {
+            quantities.put(entry.getKey(), entry.getValue().getAsInt());
+        }
+
+        EnumMap<EquipmentSlot, String> equipment = new EnumMap<>(EquipmentSlot.class);
+        for (Map.Entry<String, JsonElement> entry
+                : required(json, "equipment").getAsJsonObject().entrySet()) {
+            equipment.put(EquipmentSlot.valueOf(entry.getKey()), entry.getValue().getAsString());
+        }
+
+        ArrayList<InventoryEvent> history = new ArrayList<>();
+        for (JsonElement element : required(json, "history").getAsJsonArray()) {
+            JsonObject event = element.getAsJsonObject();
+            String slotName = optionalString(event, "slot", "");
+            history.add(new InventoryEvent(
+                    required(event, "sequence").getAsInt(),
+                    InventoryEventType.valueOf(required(event, "type").getAsString()),
+                    required(event, "itemId").getAsString(),
+                    required(event, "sourceId").getAsString(),
+                    slotName.isEmpty() ? null : EquipmentSlot.valueOf(slotName),
+                    required(event, "quantityBefore").getAsInt(),
+                    required(event, "quantityAfter").getAsInt(),
+                    required(event, "summary").getAsString()
+            ));
+        }
+        return InventoryProgress.restore(
+                quantities,
+                equipment,
+                decodeStrings(required(json, "discoveredItems").getAsJsonArray()),
                 history
         );
     }

@@ -2,7 +2,7 @@
 
 Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 8 concluídos**. Facções e consequências políticas estão funcionais com conteúdo de prova; a campanha original só será criada no Módulo 14.
+> Estado atual: **Módulos 1 a 9 concluídos**. Inventário e equipamentos estão funcionais com conteúdo de prova; a campanha original só será criada no Módulo 14.
 
 ## O que já funciona
 
@@ -45,7 +45,15 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - três governos finais de prova com vencedor e consequência política persistente;
 - histórico auditável de reputações, missões, conflitos e desfechos;
 - tela própria para comparar facções, escolher aliança e concluir a disputa;
-- save `schemaVersion = 6`, compatível com os schemas 1, 2, 3, 4 e 5;
+- catálogo original com armas, armaduras, consumíveis, item de missão e artefato;
+- pilhas, limite de tipos, peso total e capacidade ampliável por equipamento;
+- cinco slots de equipamento e resolução automática de conflitos com armas de duas mãos;
+- bônus equipados aplicados à defesa, aos ataques da arena e aos testes de ação;
+- consumíveis que restauram vida ou energia sem serem gastos quando os recursos estão cheios;
+- itens de missão protegidos contra descarte e equipamentos raros com modificadores acumuláveis;
+- histórico auditável de recebimento, descarte, consumo, equipamento e desequipamento;
+- tela própria para inspecionar o catálogo, montar a carga e usar itens;
+- save `schemaVersion = 7`, compatível com os schemas 1, 2, 3, 4, 5 e 6;
 - cena 2D em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -67,6 +75,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:world` | transições, consultas, idempotência e coerência da memória do mundo |
 | `:core:npc` | personalidades, objetivos, aprovação e estados de companheiros |
 | `:core:faction` | reputações, conflitos, missões exclusivas e consequências políticas |
+| `:core:inventory` | catálogo, pilhas, carga, equipamentos, consumíveis e modificadores |
 | `:core:data` | serialização e persistência SQLite |
 | `:core:ui` | componentes visuais compartilhados e avatar 2D |
 | `:feature:menu` | menu principal |
@@ -79,6 +88,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:feature:world` | laboratório, inspeção de fatos e histórico do mundo |
 | `:feature:npc` | elenco, perfis, decisões e histórico das relações |
 | `:feature:faction` | equilíbrio de poder, alianças, missões e histórico político |
+| `:feature:inventory` | catálogo, carga, slots, uso de itens e histórico do inventário |
 
 Mais detalhes estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). O escopo completo e a ordem dos próximos incrementos estão em [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -93,7 +103,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:inventory:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -114,8 +124,8 @@ Depois do build, a ausência da permissão de rede também pode ser conferida co
 ./scripts/verify-offline-apk.sh
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 8** no menu para testar personagem, progressão, regras, combate, exploração, narrativa, memória do mundo, NPCs, facções, SQLite e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 9** no menu para testar personagem, progressão, regras, combate, exploração, narrativa, memória do mundo, NPCs, facções, inventário, SQLite e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md), [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md) e [docs/MODULE_08_ACCEPTANCE.md](docs/MODULE_08_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md), [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md), [docs/MODULE_08_ACCEPTANCE.md](docs/MODULE_08_ACCEPTANCE.md) e [docs/MODULE_09_ACCEPTANCE.md](docs/MODULE_09_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.

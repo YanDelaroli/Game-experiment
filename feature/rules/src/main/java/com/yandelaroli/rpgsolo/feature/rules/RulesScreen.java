@@ -38,6 +38,7 @@ public final class RulesScreen {
 
     private final Context context;
     private final CharacterProfile character;
+    private final int equippedItemBonus;
     private final RuleEngine ruleEngine;
     private final EnumMap<ActionCondition, CheckBox> conditionInputs = new EnumMap<>(ActionCondition.class);
 
@@ -49,8 +50,13 @@ public final class RulesScreen {
     private TextView resultBody;
 
     public RulesScreen(Context context, CharacterProfile character) {
+        this(context, character, 0);
+    }
+
+    public RulesScreen(Context context, CharacterProfile character, int equippedItemBonus) {
         this.context = context;
         this.character = character;
+        this.equippedItemBonus = equippedItemBonus;
         this.ruleEngine = new RuleEngine(new RandomDiceRoller());
     }
 
@@ -58,7 +64,10 @@ public final class RulesScreen {
         ScrollView scroll = UiKit.scrollScreen(context);
         LinearLayout root = UiKit.verticalContainer(context);
         root.addView(UiKit.title(context, "Teste de ações"));
-        root.addView(UiKit.subtitle(context, character.getName() + " • laboratório do Módulo 2"));
+        root.addView(UiKit.subtitle(
+                context,
+                character.getName() + " • itens equipados " + signed(equippedItemBonus)
+        ));
 
         addRulesSummary(root);
         addActionConfiguration(root);
@@ -190,6 +199,7 @@ public final class RulesScreen {
                 selectedSkill(),
                 selectedDifficulty(),
                 selectedEquipment(),
+                equippedItemBonus,
                 selectedConditions()
         );
         ActionCheckResult result = ruleEngine.resolve(request);
@@ -229,7 +239,7 @@ public final class RulesScreen {
             conditionModifier += condition.getModifier();
         }
         int totalModifier = attributeModifier + trainingModifier
-                + selectedEquipment().getModifier() + conditionModifier;
+                + selectedEquipment().getModifier() + equippedItemBonus + conditionModifier;
         Difficulty difficulty = selectedDifficulty();
 
         previewText.setText(

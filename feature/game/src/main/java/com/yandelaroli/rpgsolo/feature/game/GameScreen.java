@@ -24,6 +24,7 @@ public final class GameScreen {
         void onOpenWorldMemory();
         void onOpenNpcs();
         void onOpenFactions();
+        void onOpenInventory();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -118,6 +119,10 @@ public final class GameScreen {
         Button factionButton = UiKit.primaryButton(context, "Abrir facções e política");
         factionButton.setOnClickListener(view -> listener.onOpenFactions());
         root.addView(factionButton);
+
+        Button inventoryButton = UiKit.primaryButton(context, "Abrir inventário e equipamentos");
+        inventoryButton.setOnClickListener(view -> listener.onOpenInventory());
+        root.addView(inventoryButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());

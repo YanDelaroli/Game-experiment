@@ -12,6 +12,7 @@ import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
 import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
+import com.yandelaroli.rpgsolo.core.model.EquipmentSlot;
 import com.yandelaroli.rpgsolo.core.model.FactionConflictState;
 import com.yandelaroli.rpgsolo.core.model.FactionConflictStatus;
 import com.yandelaroli.rpgsolo.core.model.FactionEvent;
@@ -20,6 +21,9 @@ import com.yandelaroli.rpgsolo.core.model.FactionMissionStatus;
 import com.yandelaroli.rpgsolo.core.model.FactionProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
 import com.yandelaroli.rpgsolo.core.model.ImportantDecision;
+import com.yandelaroli.rpgsolo.core.model.InventoryEvent;
+import com.yandelaroli.rpgsolo.core.model.InventoryEventType;
+import com.yandelaroli.rpgsolo.core.model.InventoryProgress;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcObjectiveStatus;
 import com.yandelaroli.rpgsolo.core.model.NpcRelationshipEvent;
@@ -106,6 +110,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
         assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
+        assertEquals(InventoryProgress.empty(), migrated.getInventoryProgress());
     }
 
     @Test
@@ -129,6 +134,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
         assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
+        assertEquals(InventoryProgress.empty(), migrated.getInventoryProgress());
     }
 
     @Test
@@ -139,6 +145,7 @@ public class SaveGameJsonCodecTest {
         legacy.remove("worldMemory");
         legacy.remove("npcRoster");
         legacy.remove("factions");
+        legacy.remove("inventory");
 
         SaveGame migrated = codec.decode(legacy.toString());
 
@@ -148,6 +155,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
         assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
+        assertEquals(InventoryProgress.empty(), migrated.getInventoryProgress());
     }
 
     @Test
@@ -157,6 +165,7 @@ public class SaveGameJsonCodecTest {
         legacy.addProperty("schemaVersion", 4);
         legacy.remove("npcRoster");
         legacy.remove("factions");
+        legacy.remove("inventory");
 
         SaveGame migrated = codec.decode(legacy.toString());
 
@@ -166,6 +175,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(current.getWorldMemory(), migrated.getWorldMemory());
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
         assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
+        assertEquals(InventoryProgress.empty(), migrated.getInventoryProgress());
     }
 
     @Test
@@ -174,6 +184,7 @@ public class SaveGameJsonCodecTest {
         JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
         legacy.addProperty("schemaVersion", 5);
         legacy.remove("factions");
+        legacy.remove("inventory");
 
         SaveGame migrated = codec.decode(legacy.toString());
 
@@ -183,6 +194,25 @@ public class SaveGameJsonCodecTest {
         assertEquals(current.getWorldMemory(), migrated.getWorldMemory());
         assertEquals(current.getNpcRosterProgress(), migrated.getNpcRosterProgress());
         assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
+        assertEquals(InventoryProgress.empty(), migrated.getInventoryProgress());
+    }
+
+    @Test
+    public void migratesSchemaSixWithoutLosingFactionProgress() {
+        SaveGame current = saveWithAllProgress();
+        JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
+        legacy.addProperty("schemaVersion", 6);
+        legacy.remove("inventory");
+
+        SaveGame migrated = codec.decode(legacy.toString());
+
+        assertEquals(current.getCharacter().getName(), migrated.getCharacter().getName());
+        assertEquals(current.getExplorationProgress(), migrated.getExplorationProgress());
+        assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
+        assertEquals(current.getWorldMemory(), migrated.getWorldMemory());
+        assertEquals(current.getNpcRosterProgress(), migrated.getNpcRosterProgress());
+        assertEquals(current.getFactionProgress(), migrated.getFactionProgress());
+        assertEquals(InventoryProgress.empty(), migrated.getInventoryProgress());
     }
 
     @Test
@@ -195,7 +225,7 @@ public class SaveGameJsonCodecTest {
         String payload = codec.encode(original);
         SaveGame restored = codec.decode(payload);
 
-        assertEquals(6, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
+        assertEquals(7, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
         assertEquals(original.getSlotId(), restored.getSlotId());
         assertEquals(original.getCharacter().getName(), restored.getCharacter().getName());
         assertEquals(original.getPosition(), restored.getPosition());
@@ -204,6 +234,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(original.getWorldMemory(), restored.getWorldMemory());
         assertEquals(original.getNpcRosterProgress(), restored.getNpcRosterProgress());
         assertEquals(original.getFactionProgress(), restored.getFactionProgress());
+        assertEquals(original.getInventoryProgress(), restored.getInventoryProgress());
         assertEquals("exploration", restored.getLastScreen());
         assertEquals(1_000L, restored.getCreatedAtEpochMillis());
         assertEquals(2_000L, restored.getUpdatedAtEpochMillis());
@@ -274,6 +305,7 @@ public class SaveGameJsonCodecTest {
                 worldMemory(),
                 npcRosterProgress(),
                 factionProgress(),
+                inventoryProgress(),
                 "exploration",
                 1_000L,
                 2_000L
@@ -408,6 +440,42 @@ public class SaveGameJsonCodecTest {
                                 "",
                                 "open-charter",
                                 "Os mapas e conselhos ficaram livres."
+                        )
+                )
+        );
+    }
+
+    private InventoryProgress inventoryProgress() {
+        LinkedHashMap<String, Integer> quantities = new LinkedHashMap<>();
+        quantities.put("iron-longsword", 1);
+        quantities.put("healing-draught", 2);
+        EnumMap<EquipmentSlot, String> equipment = new EnumMap<>(EquipmentSlot.class);
+        equipment.put(EquipmentSlot.MAIN_HAND, "iron-longsword");
+        LinkedHashSet<String> discoveries = new LinkedHashSet<>(quantities.keySet());
+        return InventoryProgress.restore(
+                quantities,
+                equipment,
+                discoveries,
+                Arrays.asList(
+                        new InventoryEvent(
+                                1,
+                                InventoryEventType.ITEM_ADDED,
+                                "iron-longsword",
+                                "test",
+                                null,
+                                0,
+                                1,
+                                "Espada recebida."
+                        ),
+                        new InventoryEvent(
+                                2,
+                                InventoryEventType.EQUIPPED,
+                                "iron-longsword",
+                                "test",
+                                EquipmentSlot.MAIN_HAND,
+                                1,
+                                1,
+                                "Espada equipada."
                         )
                 )
         );

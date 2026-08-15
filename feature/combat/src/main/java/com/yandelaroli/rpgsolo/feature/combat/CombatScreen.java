@@ -18,6 +18,7 @@ import com.yandelaroli.rpgsolo.core.combat.CombatStatusType;
 import com.yandelaroli.rpgsolo.core.combat.CombatTeam;
 import com.yandelaroli.rpgsolo.core.combat.CombatUnit;
 import com.yandelaroli.rpgsolo.core.combat.GridPosition;
+import com.yandelaroli.rpgsolo.core.inventory.InventoryBonuses;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.rules.RandomDiceRoller;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
@@ -34,6 +35,7 @@ public final class CombatScreen {
 
     private final Context context;
     private final CharacterProfile character;
+    private final InventoryBonuses equipmentBonuses;
     private final List<Button> turnActionButtons = new ArrayList<>();
 
     private CombatEngine engine;
@@ -47,8 +49,17 @@ public final class CombatScreen {
     private String selectedEnemyId;
 
     public CombatScreen(Context context, CharacterProfile character) {
+        this(context, character, InventoryBonuses.none());
+    }
+
+    public CombatScreen(
+            Context context,
+            CharacterProfile character,
+            InventoryBonuses equipmentBonuses
+    ) {
         this.context = context;
         this.character = character;
+        this.equipmentBonuses = equipmentBonuses;
         resetEngine();
     }
 
@@ -57,7 +68,13 @@ public final class CombatScreen {
         LinearLayout root = UiKit.verticalContainer(context);
         root.setPadding(UiKit.dp(context, 12), UiKit.dp(context, 12), UiKit.dp(context, 12), UiKit.dp(context, 28));
         root.addView(UiKit.title(context, "Arena de treinamento"));
-        root.addView(UiKit.subtitle(context, "Combate tático 2D • Módulo 3"));
+        root.addView(UiKit.subtitle(
+                context,
+                "Combate tático 2D • equipamento: defesa "
+                        + signed(equipmentBonuses.getDefenseBonus())
+                        + ", corpo a corpo " + signed(equipmentBonuses.getMeleeAttackBonus())
+                        + ", distância " + signed(equipmentBonuses.getRangedAttackBonus())
+        ));
 
         addTurnStatus(root);
         addArena(root);
@@ -265,8 +282,16 @@ public final class CombatScreen {
     }
 
     private void resetEngine() {
-        engine = CombatScenarioFactory.createTraining(character, new RandomDiceRoller());
+        engine = CombatScenarioFactory.createTraining(
+                character,
+                equipmentBonuses,
+                new RandomDiceRoller()
+        );
         selectedEnemyId = CombatScenarioFactory.RAIDER_ID;
+    }
+
+    private static String signed(int value) {
+        return value > 0 ? "+" + value : Integer.toString(value);
     }
 
     private Button directionButton(String text) {

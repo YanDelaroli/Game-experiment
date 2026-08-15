@@ -1,6 +1,6 @@
 # Roadmap modular
 
-A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os oito primeiros estão implementados.
+A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os nove primeiros estão implementados.
 
 | Módulo | Estado | Entrega testável |
 |---:|---|---|
@@ -12,8 +12,8 @@ A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os
 | 6 | Concluído | Memória persistente de decisões e estado do mundo |
 | 7 | Concluído | NPCs, companheiros, objetivos, aprovação, abandono e traição |
 | 8 | Concluído | Facções, reputação, conflitos e consequências políticas |
-| 9 | Próximo | Inventário, equipamentos, consumíveis, missões e artefatos |
-| 10 | Pendente | Progressão completa, distribuição de pontos e especializações |
+| 9 | Concluído | Inventário, equipamentos, consumíveis, missões e artefatos |
+| 10 | Próximo | Progressão completa, distribuição de pontos e especializações |
 | 11 | Pendente | Geração procedural de conteúdo secundário |
 | 12 | Pendente | Expansão do banco offline para todos os domínios do jogo |
 | 13 | Pendente | Consolidação e acessibilidade de todas as interfaces |
@@ -32,4 +32,4 @@ Cada módulo deverá incluir:
 5. roteiro manual para interação, áudio ou renderização;
 6. compatibilidade com saves anteriores e funcionamento sem internet.
 
-O Módulo 9 deverá criar inventário e equipamentos sem acoplar posse de itens às definições narrativas. Os personagens, facções e acontecimentos dos laboratórios dos Módulos 6 a 8 permanecem conteúdo de prova, não a campanha definitiva.
+O Módulo 10 deverá completar a progressão sem duplicar o ganho de experiência e níveis já existente. Ele deverá tornar pontos distribuíveis, adicionar especializações e novas habilidades, preservando a compatibilidade com os personagens salvos. Os itens e personagens dos laboratórios permanecem conteúdo de prova, não a campanha definitiva.

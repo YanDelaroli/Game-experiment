@@ -124,4 +124,33 @@ public class SaveGameTest {
         assertEquals(factions, updated.getFactionProgress());
         assertEquals(FactionStanding.RESPECTED, updated.getFactionProgress().getStanding("league"));
     }
+
+    @Test
+    public void inventoryProgressSurvivesEveryOtherSaveUpdate() {
+        SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
+        InventoryProgress inventory = InventoryProgress.restore(
+                java.util.Collections.singletonMap("sword", 1),
+                java.util.Collections.singletonMap(EquipmentSlot.MAIN_HAND, "sword"),
+                java.util.Collections.singleton("sword"),
+                java.util.Collections.singletonList(new InventoryEvent(
+                        1,
+                        InventoryEventType.ITEM_ADDED,
+                        "sword",
+                        "test",
+                        null,
+                        0,
+                        1,
+                        "Espada recebida."
+                ))
+        );
+
+        SaveGame updated = original.withInventoryProgress(inventory)
+                .withPosition(new WorldPosition(6, 4))
+                .withFactionProgress(original.getFactionProgress())
+                .withNpcRosterProgress(original.getNpcRosterProgress());
+
+        assertEquals(inventory, updated.getInventoryProgress());
+        assertEquals("sword", updated.getInventoryProgress()
+                .findEquippedItem(EquipmentSlot.MAIN_HAND).orElseThrow());
+    }
 }

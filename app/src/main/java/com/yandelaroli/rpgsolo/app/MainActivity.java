@@ -26,6 +26,10 @@ import com.yandelaroli.rpgsolo.core.exploration.TravelResult;
 import com.yandelaroli.rpgsolo.core.faction.FactionDemoFactory;
 import com.yandelaroli.rpgsolo.core.faction.FactionEngine;
 import com.yandelaroli.rpgsolo.core.faction.FactionResult;
+import com.yandelaroli.rpgsolo.core.inventory.InventoryBonuses;
+import com.yandelaroli.rpgsolo.core.inventory.InventoryDemoFactory;
+import com.yandelaroli.rpgsolo.core.inventory.InventoryEngine;
+import com.yandelaroli.rpgsolo.core.inventory.InventoryResult;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
@@ -35,6 +39,8 @@ import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.FactionConflictStatus;
 import com.yandelaroli.rpgsolo.core.model.FactionMissionStatus;
 import com.yandelaroli.rpgsolo.core.model.FactionProgress;
+import com.yandelaroli.rpgsolo.core.model.EquipmentSlot;
+import com.yandelaroli.rpgsolo.core.model.InventoryProgress;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcObjectiveStatus;
 import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
@@ -67,6 +73,7 @@ import com.yandelaroli.rpgsolo.feature.combat.CombatScreen;
 import com.yandelaroli.rpgsolo.feature.exploration.ExplorationScreen;
 import com.yandelaroli.rpgsolo.feature.faction.FactionScreen;
 import com.yandelaroli.rpgsolo.feature.game.GameScreen;
+import com.yandelaroli.rpgsolo.feature.inventory.InventoryScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.narrative.NarrativeScreen;
 import com.yandelaroli.rpgsolo.feature.npc.NpcScreen;
@@ -85,7 +92,7 @@ import java.util.function.Supplier;
 public final class MainActivity extends Activity {
     private enum Screen {
         MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE,
-        WORLD_MEMORY, NPCS, FACTIONS, CHECKS
+        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, CHECKS
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -145,6 +152,9 @@ public final class MainActivity extends Activity {
                                 + " conhecidas • "
                                 + activeSave.getFactionProgress().getPoliticalConsequenceCount()
                                 + " consequência(s)"
+                                + "\nInventário: "
+                                + activeSave.getInventoryProgress().getDistinctItemCount() + " tipos • "
+                                + activeSave.getInventoryProgress().getEquippedItemCount() + " equipado(s)"
                             : "";
                     displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
                         @Override public void onNewGame() { confirmNewGame(); }
@@ -273,6 +283,11 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onOpenInventory() {
+                showInventory();
+            }
+
+            @Override
             public void onSaveRequested() {
                 saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
             }
@@ -298,7 +313,15 @@ public final class MainActivity extends Activity {
         if (activeSave == null) return;
         currentScreen = Screen.RULES;
         navigationToken++;
-        displayScreen(new RulesScreen(this, activeSave.getCharacter()).create(new RulesScreen.Listener() {
+        int equipmentBonus = InventoryDemoFactory.createEngine(
+                activeSave.getInventoryProgress(),
+                activeSave.getCharacter()
+        ).getBonuses().getActionCheckBonus();
+        displayScreen(new RulesScreen(
+                this,
+                activeSave.getCharacter(),
+                equipmentBonus
+        ).create(new RulesScreen.Listener() {
             @Override public void onBackToGame() { showGame(); }
             @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
         }));
@@ -308,7 +331,15 @@ public final class MainActivity extends Activity {
         if (activeSave == null) return;
         currentScreen = Screen.COMBAT;
         navigationToken++;
-        displayScreen(new CombatScreen(this, activeSave.getCharacter()).create(new CombatScreen.Listener() {
+        InventoryBonuses equipmentBonuses = InventoryDemoFactory.createEngine(
+                activeSave.getInventoryProgress(),
+                activeSave.getCharacter()
+        ).getBonuses();
+        displayScreen(new CombatScreen(
+                this,
+                activeSave.getCharacter(),
+                equipmentBonuses
+        ).create(new CombatScreen.Listener() {
             @Override public void onBackToGame() { showGame(); }
             @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
         }));
@@ -415,10 +446,35 @@ public final class MainActivity extends Activity {
         ));
     }
 
+    private void showInventory() {
+        if (activeSave == null) return;
+        currentScreen = Screen.INVENTORY;
+        navigationToken++;
+        displayScreen(InventoryScreen.create(
+                this,
+                activeSave.getCharacter(),
+                activeSave.getInventoryProgress(),
+                new InventoryScreen.Listener() {
+                    @Override
+                    public void onStateChanged(
+                            InventoryProgress progress,
+                            CharacterProfile character
+                    ) {
+                        activeSave = activeSave.withCharacter(character)
+                                .withInventoryProgress(progress);
+                        scheduleAutosave();
+                    }
+
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+                }
+        ));
+    }
+
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem, as posições, as descobertas, a narrativa, a memória do mundo, as relações com NPCs e a política deste aparelho.")
+                .setMessage("Esta ação remove o personagem, as posições, as descobertas, a narrativa, a memória do mundo, as relações com NPCs, a política e o inventário deste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -674,6 +730,91 @@ public final class MainActivity extends Activity {
                         : "A simulação política não alcançou todos os estados esperados."
         ));
 
+        CharacterProfile inventoryCharacter = sample.withResources(
+                sample.getMaxHealth() - 10,
+                sample.getMaxEnergy()
+        );
+        InventoryEngine inventoryEngine = InventoryDemoFactory.createEngine(
+                InventoryProgress.empty(),
+                inventoryCharacter
+        );
+        List<InventoryResult> kitResults = InventoryDemoFactory.addDemoKit(inventoryEngine);
+        List<InventoryResult> equipmentResults = new ArrayList<>();
+        equipmentResults.add(inventoryEngine.equip(
+                InventoryDemoFactory.IRON_SWORD_ID, "module-self-check"
+        ));
+        equipmentResults.add(inventoryEngine.equip(
+                InventoryDemoFactory.LANTERN_SHIELD_ID, "module-self-check"
+        ));
+        equipmentResults.add(inventoryEngine.equip(
+                InventoryDemoFactory.WARDEN_MAIL_ID, "module-self-check"
+        ));
+        equipmentResults.add(inventoryEngine.equip(
+                InventoryDemoFactory.EMBER_COMPASS_ID, "module-self-check"
+        ));
+        InventoryBonuses meleeLoadout = inventoryEngine.getBonuses();
+        CombatEngine equippedCombat = CombatScenarioFactory.createTraining(
+                sample,
+                meleeLoadout,
+                sides -> sides
+        );
+        ActionCheckResult equippedRuleCheck = new RuleEngine(sides -> 10).resolve(
+                new ActionCheckRequest(
+                        sample,
+                        Skill.SURVIVAL,
+                        Difficulty.STANDARD,
+                        EquipmentQuality.NEUTRAL,
+                        meleeLoadout.getActionCheckBonus(),
+                        EnumSet.noneOf(ActionCondition.class)
+                )
+        );
+        InventoryResult bowResult = inventoryEngine.equip(
+                InventoryDemoFactory.ASH_BOW_ID, "module-self-check"
+        );
+        InventoryResult consumeResult = inventoryEngine.consume(
+                InventoryDemoFactory.HEALING_DRAUGHT_ID, "module-self-check"
+        );
+        InventoryResult protectedQuestResult = inventoryEngine.discardItem(
+                InventoryDemoFactory.SEALED_CHARTER_ID, 1, "module-self-check"
+        );
+        InventoryProgress inventoryProgress = inventoryEngine.getProgress();
+        InventoryBonuses rangedLoadout = inventoryEngine.getBonuses();
+        boolean inventoryPassed = kitResults.size() == 9
+                && kitResults.stream().allMatch(result -> result.isAccepted() && result.isChanged())
+                && equipmentResults.stream().allMatch(
+                    result -> result.isAccepted() && result.isChanged()
+                )
+                && meleeLoadout.getMeleeAttackBonus() == 1
+                && meleeLoadout.getDefenseBonus() == 5
+                && equippedCombat.getPlayer().getDefense() == 16
+                && equippedCombat.getPlayer().getMeleeAttackBonus() == 5
+                && equippedRuleCheck.getModifiers().get(2).getValue() == 1
+                && bowResult.isAccepted()
+                && bowResult.isChanged()
+                && bowResult.getEvents().size() == 3
+                && inventoryProgress.findEquippedItem(EquipmentSlot.MAIN_HAND)
+                    .filter(InventoryDemoFactory.ASH_BOW_ID::equals).isPresent()
+                && inventoryProgress.findEquippedItem(EquipmentSlot.OFF_HAND)
+                    .filter(InventoryDemoFactory.ASH_BOW_ID::equals).isPresent()
+                && rangedLoadout.getMeleeAttackBonus() == 0
+                && rangedLoadout.getRangedAttackBonus() == 2
+                && rangedLoadout.getDefenseBonus() == 3
+                && rangedLoadout.getActionCheckBonus() == 1
+                && consumeResult.isAccepted()
+                && consumeResult.isChanged()
+                && inventoryEngine.getCharacter().getCurrentHealth() == sample.getMaxHealth()
+                && inventoryProgress.getQuantity(InventoryDemoFactory.HEALING_DRAUGHT_ID) == 1
+                && !protectedQuestResult.isAccepted()
+                && inventoryProgress.getHistory().size() == 17
+                && !inventoryEngine.isOverCapacity();
+        results.add(new ModuleCheckScreen.Result(
+                "Inventário e equipamentos",
+                inventoryPassed,
+                inventoryPassed
+                        ? "Pilhas, carga, slots, duas mãos, bônus de combate, consumível e item protegido funcionaram."
+                        : "A simulação do inventário divergiu do estado esperado."
+        ));
+
         String testSlot = "module-self-check";
         long now = System.currentTimeMillis();
         SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now)
@@ -681,7 +822,9 @@ public final class MainActivity extends Activity {
                 .withNarrativeProgress(narrative.getProgress())
                 .withWorldMemory(worldMemory)
                 .withNpcRosterProgress(npcProgress)
-                .withFactionProgress(factionProgress);
+                .withFactionProgress(factionProgress)
+                .withCharacter(inventoryEngine.getCharacter())
+                .withInventoryProgress(inventoryProgress);
         try {
             repository.save(testSave);
             Optional<SaveGame> restored = repository.findById(testSlot);
@@ -692,11 +835,14 @@ public final class MainActivity extends Activity {
                     && restored.get().getNarrativeProgress().equals(narrative.getProgress())
                     && restored.get().getWorldMemory().equals(worldMemory)
                     && restored.get().getNpcRosterProgress().equals(npcProgress)
-                    && restored.get().getFactionProgress().equals(factionProgress);
+                    && restored.get().getFactionProgress().equals(factionProgress)
+                    && restored.get().getInventoryProgress().equals(inventoryProgress)
+                    && restored.get().getCharacter().getCurrentHealth()
+                        == inventoryEngine.getCharacter().getCurrentHealth();
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Personagem, exploração, narrativa, memória, NPCs e política foram restaurados no banco local."
+                    roundTripPassed ? "Personagem, exploração, narrativa, memória, NPCs, política e inventário foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -708,7 +854,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -818,6 +964,7 @@ public final class MainActivity extends Activity {
             case WORLD_MEMORY:
             case NPCS:
             case FACTIONS:
+            case INVENTORY:
                 showGame();
                 break;
             case GAME:
