@@ -1,0 +1,14 @@
+*.iml
+.gradle/
+.gradle-local/
+.idea/
+local.properties
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+.build-tools/
+.android-sdk/
+.tmp/
+*.apk
+*.aab
