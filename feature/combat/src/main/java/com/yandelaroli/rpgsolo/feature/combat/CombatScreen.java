@@ -1,0 +1,309 @@
+package com.yandelaroli.rpgsolo.feature.combat;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.yandelaroli.rpgsolo.core.combat.CombatAbility;
+import com.yandelaroli.rpgsolo.core.combat.CombatCommandResult;
+import com.yandelaroli.rpgsolo.core.combat.CombatEngine;
+import com.yandelaroli.rpgsolo.core.combat.CombatPhase;
+import com.yandelaroli.rpgsolo.core.combat.CombatScenarioFactory;
+import com.yandelaroli.rpgsolo.core.combat.CombatStatusType;
+import com.yandelaroli.rpgsolo.core.combat.CombatTeam;
+import com.yandelaroli.rpgsolo.core.combat.CombatUnit;
+import com.yandelaroli.rpgsolo.core.combat.GridPosition;
+import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.rules.RandomDiceRoller;
+import com.yandelaroli.rpgsolo.core.ui.UiKit;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+public final class CombatScreen {
+    public interface Listener {
+        void onBackToGame();
+        void onBackToMenu();
+    }
+
+    private final Context context;
+    private final CharacterProfile character;
+    private final List<Button> turnActionButtons = new ArrayList<>();
+
+    private CombatEngine engine;
+    private CombatCanvasView canvas;
+    private TextView phaseText;
+    private TextView playerText;
+    private TextView targetText;
+    private TextView feedbackText;
+    private TextView logText;
+    private Button endTurnButton;
+    private String selectedEnemyId;
+
+    public CombatScreen(Context context, CharacterProfile character) {
+        this.context = context;
+        this.character = character;
+        resetEngine();
+    }
+
+    public View create(Listener listener) {
+        ScrollView scroll = UiKit.scrollScreen(context);
+        LinearLayout root = UiKit.verticalContainer(context);
+        root.setPadding(UiKit.dp(context, 12), UiKit.dp(context, 12), UiKit.dp(context, 12), UiKit.dp(context, 28));
+        root.addView(UiKit.title(context, "Arena de treinamento"));
+        root.addView(UiKit.subtitle(context, "Combate tático 2D • Módulo 3"));
+
+        addTurnStatus(root);
+        addArena(root);
+        addInstructions(root);
+        addMovementControls(root);
+        addCombatActions(root);
+        addCombatLog(root);
+        addNavigation(root, listener);
+
+        scroll.addView(root);
+        refresh();
+        return scroll;
+    }
+
+    private void addTurnStatus(LinearLayout root) {
+        LinearLayout card = UiKit.card(context);
+        phaseText = UiKit.sectionTitle(context, "");
+        playerText = UiKit.body(context, "");
+        card.addView(phaseText);
+        card.addView(playerText);
+        root.addView(card);
+    }
+
+    private void addArena(LinearLayout root) {
+        canvas = new CombatCanvasView(context, engine, this::selectCell);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                UiKit.dp(context, 310)
+        );
+        params.setMargins(0, UiKit.dp(context, 4), 0, UiKit.dp(context, 8));
+        canvas.setLayoutParams(params);
+        root.addView(canvas);
+
+        LinearLayout targetCard = UiKit.card(context);
+        targetCard.addView(UiKit.sectionTitle(context, "Alvo selecionado"));
+        targetText = UiKit.body(context, "");
+        targetCard.addView(targetText);
+        feedbackText = UiKit.body(context, "Toque em um inimigo na arena.");
+        feedbackText.setPadding(0, UiKit.dp(context, 10), 0, 0);
+        targetCard.addView(feedbackText);
+        root.addView(targetCard);
+    }
+
+    private void addInstructions(LinearLayout root) {
+        LinearLayout card = UiKit.card(context);
+        card.addView(UiKit.body(
+                context,
+                "Você possui duas ações por rodada. Cada movimento ou habilidade consome uma. "
+                        + "Toque em um inimigo para escolhê-lo; depois ataque ou encerre o turno para a IA agir. "
+                        + "S = sangramento, V = veneno e A = atordoamento."
+        ));
+        root.addView(card);
+    }
+
+    private void addMovementControls(LinearLayout root) {
+        LinearLayout card = UiKit.card(context);
+        card.addView(UiKit.sectionTitle(context, "Movimento"));
+        LinearLayout controls = new LinearLayout(context);
+        controls.setOrientation(LinearLayout.VERTICAL);
+        controls.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        Button up = directionButton("▲");
+        up.setOnClickListener(view -> apply(engine.movePlayer(0, -1)));
+        controls.addView(up);
+
+        LinearLayout middle = new LinearLayout(context);
+        middle.setGravity(Gravity.CENTER);
+        Button left = directionButton("◀");
+        Button down = directionButton("▼");
+        Button right = directionButton("▶");
+        left.setOnClickListener(view -> apply(engine.movePlayer(-1, 0)));
+        down.setOnClickListener(view -> apply(engine.movePlayer(0, 1)));
+        right.setOnClickListener(view -> apply(engine.movePlayer(1, 0)));
+        middle.addView(left);
+        middle.addView(down);
+        middle.addView(right);
+        controls.addView(middle);
+        card.addView(controls);
+        root.addView(card);
+    }
+
+    private void addCombatActions(LinearLayout root) {
+        LinearLayout card = UiKit.card(context);
+        card.addView(UiKit.sectionTitle(context, "Ações de combate"));
+        addAbilityButton(card, CombatAbility.MELEE_STRIKE, true);
+        addAbilityButton(card, CombatAbility.RANGED_SHOT, false);
+        addAbilityButton(card, CombatAbility.RENDING_BLOW, false);
+        addAbilityButton(card, CombatAbility.CONCUSSIVE_SHOT, false);
+        addAbilityButton(card, CombatAbility.FIRST_AID, false);
+
+        endTurnButton = UiKit.primaryButton(context, "Encerrar turno e executar IA");
+        endTurnButton.setOnClickListener(view -> apply(engine.endPlayerTurn()));
+        card.addView(endTurnButton);
+        root.addView(card);
+    }
+
+    private void addAbilityButton(LinearLayout card, CombatAbility ability, boolean primary) {
+        String energy = ability.getEnergyCost() == 0 ? "" : " • " + ability.getEnergyCost() + " energia";
+        Button button = primary
+                ? UiKit.primaryButton(context, ability.getDisplayName() + energy)
+                : UiKit.secondaryButton(context, ability.getDisplayName() + energy);
+        button.setContentDescription(ability.getDisplayName() + ". " + ability.getDescription());
+        button.setOnClickListener(view -> apply(engine.performPlayerAbility(ability, selectedEnemyId)));
+        turnActionButtons.add(button);
+        card.addView(button);
+    }
+
+    private void addCombatLog(LinearLayout root) {
+        LinearLayout card = UiKit.card(context);
+        card.addView(UiKit.sectionTitle(context, "Registro do combate"));
+        logText = UiKit.body(context, "");
+        card.addView(logText);
+        root.addView(card);
+    }
+
+    private void addNavigation(LinearLayout root, Listener listener) {
+        Button restart = UiKit.secondaryButton(context, "Reiniciar treinamento");
+        restart.setOnClickListener(view -> {
+            resetEngine();
+            canvas.setEngine(engine);
+            feedbackText.setText("Treinamento reiniciado.");
+            feedbackText.setTextColor(UiKit.COLOR_TEXT);
+            refresh();
+        });
+        root.addView(restart);
+
+        Button gameButton = UiKit.primaryButton(context, "Voltar à cena");
+        gameButton.setOnClickListener(view -> listener.onBackToGame());
+        root.addView(gameButton);
+
+        Button menuButton = UiKit.secondaryButton(context, "Salvar e voltar ao menu");
+        menuButton.setOnClickListener(view -> listener.onBackToMenu());
+        root.addView(menuButton);
+    }
+
+    private void selectCell(GridPosition position) {
+        CombatUnit selected = engine.findLivingUnitAt(position).orElse(null);
+        if (selected != null && selected.getTeam() == CombatTeam.ENEMY) {
+            selectedEnemyId = selected.getId();
+            feedbackText.setText(selected.getName() + " selecionado.");
+            feedbackText.setTextColor(UiKit.COLOR_TEXT);
+        } else {
+            feedbackText.setText("Nenhum inimigo vivo nesse espaço.");
+            feedbackText.setTextColor(UiKit.COLOR_MUTED);
+        }
+        refresh();
+    }
+
+    private void apply(CombatCommandResult result) {
+        feedbackText.setText(result.getMessage());
+        feedbackText.setTextColor(result.isAccepted() ? UiKit.COLOR_TEXT : UiKit.COLOR_DANGER);
+        refresh();
+    }
+
+    private void refresh() {
+        chooseLivingTargetIfNecessary();
+        CombatUnit player = engine.getPlayer();
+        phaseText.setText(
+                "Rodada " + engine.getRound() + " • " + engine.getPhase().getDisplayName()
+                        + " • Ações " + engine.getPlayerActions() + "/" + CombatEngine.PLAYER_ACTIONS_PER_TURN
+        );
+        phaseText.setTextColor(phaseColor(engine.getPhase()));
+        playerText.setText(
+                player.getName()
+                        + "\nVida " + player.getHealth() + "/" + player.getMaxHealth()
+                        + " • Energia " + player.getEnergy() + "/" + player.getMaxEnergy()
+                        + " • Defesa " + player.getDefense()
+                        + "\nEstados: " + statusSummary(player)
+        );
+
+        CombatUnit target = selectedEnemyId == null ? null : engine.findUnit(selectedEnemyId).orElse(null);
+        if (target == null) {
+            targetText.setText("Nenhum inimigo disponível.");
+        } else {
+            int distance = player.getPosition().distanceTo(target.getPosition());
+            targetText.setText(
+                    target.getName() + " • distância " + distance
+                            + "\nVida " + target.getHealth() + "/" + target.getMaxHealth()
+                            + " • Defesa " + target.getDefense()
+                            + "\nEstados: " + statusSummary(target)
+            );
+        }
+
+        List<String> entries = engine.getLog();
+        StringBuilder visibleLog = new StringBuilder();
+        int first = Math.max(0, entries.size() - 9);
+        for (int index = entries.size() - 1; index >= first; index--) {
+            if (visibleLog.length() > 0) visibleLog.append('\n');
+            visibleLog.append("• ").append(entries.get(index));
+        }
+        logText.setText(visibleLog.toString());
+
+        boolean canAct = engine.getPhase() == CombatPhase.PLAYER_TURN && engine.getPlayerActions() > 0;
+        for (Button button : turnActionButtons) setEnabled(button, canAct);
+        setEnabled(endTurnButton, engine.getPhase() == CombatPhase.PLAYER_TURN && !engine.getPhase().isFinished());
+        canvas.setSelectedUnitId(selectedEnemyId);
+        canvas.invalidate();
+    }
+
+    private void chooseLivingTargetIfNecessary() {
+        CombatUnit selected = selectedEnemyId == null ? null : engine.findUnit(selectedEnemyId).orElse(null);
+        if (selected != null && selected.isAlive()) return;
+        List<CombatUnit> livingEnemies = engine.getLivingEnemies();
+        selectedEnemyId = livingEnemies.isEmpty() ? null : livingEnemies.get(0).getId();
+    }
+
+    private void resetEngine() {
+        engine = CombatScenarioFactory.createTraining(character, new RandomDiceRoller());
+        selectedEnemyId = CombatScenarioFactory.RAIDER_ID;
+    }
+
+    private Button directionButton(String text) {
+        Button button = UiKit.secondaryButton(context, text);
+        button.setTextSize(20);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                UiKit.dp(context, 62),
+                UiKit.dp(context, 54)
+        );
+        params.setMargins(UiKit.dp(context, 3), UiKit.dp(context, 2), UiKit.dp(context, 3), UiKit.dp(context, 2));
+        button.setLayoutParams(params);
+        turnActionButtons.add(button);
+        return button;
+    }
+
+    private String statusSummary(CombatUnit unit) {
+        if (unit.getStatuses().isEmpty()) return "nenhum";
+        StringBuilder summary = new StringBuilder();
+        for (Map.Entry<CombatStatusType, Integer> status : unit.getStatuses().entrySet()) {
+            if (summary.length() > 0) summary.append(", ");
+            summary.append(status.getKey().getDisplayName()).append(" (").append(status.getValue()).append(")");
+        }
+        return summary.toString();
+    }
+
+    private int phaseColor(CombatPhase phase) {
+        switch (phase) {
+            case VICTORY: return UiKit.COLOR_SUCCESS;
+            case DEFEAT: return UiKit.COLOR_DANGER;
+            case ENEMY_TURN: return UiKit.COLOR_MUTED;
+            case PLAYER_TURN:
+            default: return UiKit.COLOR_PRIMARY;
+        }
+    }
+
+    private void setEnabled(Button button, boolean enabled) {
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : 0.45f);
+    }
+}

@@ -29,11 +29,11 @@ Alvos disponíveis: 6, 9, 12, 15, 18 e 22. Os nomes e textos são originais dest
 ## Verificações automatizadas
 
 ```bash
-./gradlew :core:model:test :core:rules:test :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:combat:test :app:lintDebug :app:assembleDebug
 ./scripts/verify-offline-apk.sh
 ```
 
-Os 13 testes do novo núcleo cobrem:
+Os 14 testes do núcleo cobrem:
 
 - limites de todos os dados e repetição por semente;
 - cópia defensiva das condições;
@@ -43,6 +43,7 @@ Os 13 testes do novo núcleo cobrem:
 - sucesso exatamente no alvo e falha abaixo dele;
 - prioridade de 1 e 20 naturais;
 - rejeição de uma fonte de dados inválida.
+- reutilização da classificação de resultados por outros sistemas.
 
 ## Roteiro manual em aparelho ou emulador
 
@@ -53,9 +54,9 @@ Os 13 testes do novo núcleo cobrem:
 - [ ] Combinar condições positivas e negativas e conferir a soma.
 - [ ] Rolar várias ações e conferir dado, modificadores, total e margem.
 - [ ] Usar cada dado do rolador livre e confirmar que o valor respeita seus lados.
-- [ ] Executar **Verificar os Módulos 1 e 2** no menu.
+- [ ] Executar **Verificar os Módulos 1, 2 e 3** no menu.
 - [ ] Repetir em modo avião e confirmar que nenhuma função é perdida.
 
 ## Fora de escopo
 
-Esta entrega não contém iniciativa, ataques, dano, consumo de energia, estados de combate, inimigos ou IA. Esses elementos pertencem ao Módulo 3.
+O Módulo 2 isoladamente não contém iniciativa, ataques, dano, consumo de energia, estados de combate, inimigos ou IA. Esses elementos foram acrescentados pelo Módulo 3 sem alterar as regras aceitas aqui.

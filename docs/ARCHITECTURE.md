@@ -1,10 +1,11 @@
-# Arquitetura dos Módulos 1 e 2
+# Arquitetura dos Módulos 1, 2 e 3
 
 ## Princípios
 
 - **Offline por construção:** o manifesto não solicita `android.permission.INTERNET`; todo estado é local.
 - **Domínio independente:** `:core:model` é Java puro e pode ser testado sem Android.
 - **Regras reproduzíveis:** `:core:rules` recebe uma fonte de dados por contrato, permitindo testes com resultados fixos.
+- **Combate isolado:** `:core:combat` é Java puro, reutiliza a resolução de d20 e não depende de Android nem da interface.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** o `Canvas` atual é uma cena testável, não uma campanha disfarçada. Combate e exploração ganharão módulos próprios.
@@ -18,15 +19,18 @@ flowchart TD
     character[":feature:character"]
     game[":feature:game"]
     rulesFeature[":feature:rules"]
+    combatFeature[":feature:combat"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
+    combat[":core:combat"]
     model[":core:model"]
 
     app --> menu
     app --> character
     app --> game
     app --> rulesFeature
+    app --> combatFeature
     app --> data
     app --> rules
     menu --> ui
@@ -36,6 +40,10 @@ flowchart TD
     game --> model
     rulesFeature --> ui
     rulesFeature --> rules
+    combatFeature --> combat
+    combatFeature --> ui
+    combat --> rules
+    combat --> model
     rules --> model
     ui --> model
     data --> model
@@ -53,6 +61,17 @@ flowchart TD
 
 A interface usa `RandomDiceRoller`; os testes injetam valores fixos ou sementes conhecidas. Assim, aleatoriedade não torna a suíte instável.
 
+## Fluxo do combate
+
+1. `CombatScenarioFactory` transforma atributos e habilidades do personagem em estatísticas de combate e cria a arena de treinamento.
+2. `CombatScreen` envia movimento, habilidade ou fim de turno ao `CombatEngine`.
+3. O motor valida ações, alcance, ocupação, energia e alvo antes de alterar o estado.
+4. Ataques usam d20 e a mesma classificação de críticos de `RuleEngine`; o dano usa o dado da arma ou habilidade.
+5. No turno inimigo, os estados são processados e a IA escolhe entre ataque adjacente, ataque à distância e aproximação.
+6. `CombatCanvasView` apenas desenha o estado atual e encaminha a célula tocada para seleção.
+
+A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, energia e inimigos não são gravados no save nesta entrega; essa separação evita antecipar memória de mundo, inventário e campanha.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
@@ -63,6 +82,6 @@ A interface usa `RandomDiceRoller`; os testes injetam valores fixos ou sementes 
 
 O JSON possui `schemaVersion = 1`. Migrações futuras devem manter compatibilidade com saves existentes.
 
-## Limites deste módulo
+## Limites desta entrega
 
-A cena 2D confirma renderização e movimento, mas não representa ainda o sistema de exploração. O motor de regras resolve ações genéricas, mas ainda não causa dano, consome energia ou inicia turnos; isso pertence ao Módulo 3. A progressão possui cálculo e persistência, mas distribuição de pontos e especializações pertencem ao módulo específico. O banco possui o save mínimo; tabelas de inventário, missões, NPCs e memória do mundo serão acrescentadas quando seus domínios existirem.
+A cena livre confirma renderização e movimento, mas ainda não representa o sistema de exploração. O combate usa uma arena de treinamento independente, sem obstáculos, iniciativa variável, inventário ou recompensas. A progressão possui cálculo e persistência, mas distribuição de pontos e especializações pertencem ao módulo específico. O banco possui o save mínimo; tabelas de inventário, missões, NPCs e memória do mundo serão acrescentadas quando seus domínios existirem.

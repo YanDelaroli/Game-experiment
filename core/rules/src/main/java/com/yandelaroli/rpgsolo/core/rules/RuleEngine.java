@@ -60,7 +60,7 @@ public final class RuleEngine {
             totalModifier += modifier.getValue();
         }
         int total = naturalRoll + totalModifier;
-        ActionOutcome outcome = outcomeFor(naturalRoll, total, request.getDifficulty().getTargetNumber());
+        ActionOutcome outcome = determineOutcome(naturalRoll, total, request.getDifficulty().getTargetNumber());
         return new ActionCheckResult(request, naturalRoll, modifiers, total, outcome);
     }
 
@@ -80,7 +80,13 @@ public final class RuleEngine {
         return effectiveAttribute - ATTRIBUTE_BASELINE;
     }
 
-    private ActionOutcome outcomeFor(int naturalRoll, int total, int targetNumber) {
+    public static ActionOutcome determineOutcome(int naturalRoll, int total, int targetNumber) {
+        if (naturalRoll < 1 || naturalRoll > DieType.D20.getSides()) {
+            throw new IllegalArgumentException("A rolagem natural precisa estar entre 1 e 20.");
+        }
+        if (targetNumber < 1) {
+            throw new IllegalArgumentException("O alvo precisa ser positivo.");
+        }
         if (naturalRoll == DieType.D20.getSides()) {
             return ActionOutcome.CRITICAL_SUCCESS;
         }
