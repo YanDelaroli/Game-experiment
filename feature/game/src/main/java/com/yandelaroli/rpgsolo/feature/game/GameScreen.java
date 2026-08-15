@@ -22,6 +22,7 @@ public final class GameScreen {
         void onOpenExploration();
         void onOpenNarrative();
         void onOpenWorldMemory();
+        void onOpenNpcs();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -108,6 +109,10 @@ public final class GameScreen {
         Button worldMemoryButton = UiKit.primaryButton(context, "Abrir a memória do mundo");
         worldMemoryButton.setOnClickListener(view -> listener.onOpenWorldMemory());
         root.addView(worldMemoryButton);
+
+        Button npcButton = UiKit.primaryButton(context, "Conhecer NPCs e companheiros");
+        npcButton.setOnClickListener(view -> listener.onOpenNpcs());
+        root.addView(npcButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());

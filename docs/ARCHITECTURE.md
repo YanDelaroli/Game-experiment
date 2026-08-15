@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 6
+# Arquitetura dos Módulos 1 a 7
 
 ## Princípios
 
@@ -9,6 +9,7 @@
 - **Exploração isolada:** `:core:exploration` é Java puro; mapa, viagem e eventos não dependem de Android nem de conteúdo narrativo.
 - **Narrativa orientada a dados:** `:core:narrative` é Java puro; histórias são grafos validados de cenas, escolhas, condições, efeitos e finais.
 - **Memória auditável:** `:core:world` é Java puro; fatos atuais derivam de transições tipadas e mantêm um histórico sequencial.
+- **Relações pessoais isoladas:** `:core:npc` é Java puro; personalidade, objetivos e aprovação produzem consequências determinísticas sem depender da interface.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -26,6 +27,7 @@ flowchart TD
     explorationFeature[":feature:exploration"]
     narrativeFeature[":feature:narrative"]
     worldFeature[":feature:world"]
+    npcFeature[":feature:npc"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
@@ -33,6 +35,7 @@ flowchart TD
     exploration[":core:exploration"]
     narrative[":core:narrative"]
     world[":core:world"]
+    npc[":core:npc"]
     model[":core:model"]
 
     app --> menu
@@ -43,6 +46,7 @@ flowchart TD
     app --> explorationFeature
     app --> narrativeFeature
     app --> worldFeature
+    app --> npcFeature
     app --> data
     app --> rules
     menu --> ui
@@ -67,6 +71,9 @@ flowchart TD
     worldFeature --> world
     worldFeature --> ui
     world --> model
+    npcFeature --> npc
+    npcFeature --> ui
+    npc --> model
     rules --> model
     ui --> model
     data --> model
@@ -128,16 +135,28 @@ Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mec
 
 Fatos repetidos não duplicam o histórico. NPC morto, cidade destruída, missão resolvida e decisão importante não podem ser revertidos sem uma regra futura explícita, evitando saves internamente contraditórios.
 
+## Fluxo de NPCs e companheiros
+
+1. `NpcDemoFactory` fornece personagens e interações de prova separados da campanha futura.
+2. `NpcRelationshipEngine` reconcilia o elenco definido com o progresso salvo e cria estados iniciais ausentes sem apagar relações existentes.
+3. Cada interação declara comportamentos; as preferências do NPC convertem esses sinais em aprovação positiva, negativa ou neutra.
+4. A aprovação fica limitada entre -100 e +100. Companheiros ajudam a partir de +40, abandonam em -40 e traem em -70.
+5. Objetivos podem ser cumpridos ou fracassar uma única vez; interações resolvidas não podem ser usadas novamente para acumular aprovação.
+6. Cada alteração cria um `NpcRelationshipEvent` sequencial com aprovação e estado antes e depois.
+7. `NpcScreen` apresenta elenco, personalidade, história, objetivo, decisões e histórico; `MainActivity` anexa a nova fotografia ao autosave.
+
+NPCs não recrutáveis sempre permanecem `NPC_ONLY`. Abandono e traição são terminais nesta entrega; uma reversão futura precisará de regra narrativa explícita em vez de editar silenciosamente o save.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal, a posição da cena, a exploração inicial, uma narrativa ainda não iniciada e uma memória de mundo vazia.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena, a exploração inicial, narrativa, memória de mundo e relações ainda vazias.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
 4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 4`. O leitor continua aceitando os schemas 1, 2 e 3: cria progresso de exploração, narrativa ou memória vazia quando o campo ainda não existia, sem apagar dados anteriores. O schema 4 grava os fatos atuais e o histórico completo do mundo. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
+O JSON possui `schemaVersion = 5`. O leitor continua aceitando os schemas 1, 2, 3 e 4: cria progresso de exploração, narrativa, memória ou elenco vazio quando o campo ainda não existia, sem apagar dados anteriores. O schema 5 grava aprovação, estado do companheiro, objetivos, interações resolvidas e histórico completo das relações. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem. O combate permanece uma arena de treinamento independente. A memória do mundo registra consequências de prova, mas ainda não implementa personalidade e objetivos de NPCs, aprovação de companheiros, reputação numérica, inventário ou política. Esses comportamentos pertencem aos módulos 7, 8 e 9.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem. O combate permanece uma arena de treinamento independente. As relações do laboratório não alteram ainda a memória geral do mundo nem possuem reputação de facção, inventário ou política. Esses comportamentos pertencem aos módulos 8 e 9. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.

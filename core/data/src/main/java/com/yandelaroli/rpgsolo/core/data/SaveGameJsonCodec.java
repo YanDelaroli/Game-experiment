@@ -9,10 +9,16 @@ import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
+import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
 import com.yandelaroli.rpgsolo.core.model.ImportantDecision;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
+import com.yandelaroli.rpgsolo.core.model.NpcObjectiveStatus;
+import com.yandelaroli.rpgsolo.core.model.NpcRelationshipEvent;
+import com.yandelaroli.rpgsolo.core.model.NpcRelationshipEventType;
+import com.yandelaroli.rpgsolo.core.model.NpcRelationshipState;
+import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
@@ -36,7 +42,7 @@ import java.util.Set;
 
 final class SaveGameJsonCodec {
     private static final Gson GSON = new Gson();
-    private static final int SCHEMA_VERSION = 4;
+    private static final int SCHEMA_VERSION = 5;
     private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
@@ -50,6 +56,7 @@ final class SaveGameJsonCodec {
         root.add("exploration", encodeExploration(saveGame.getExplorationProgress()));
         root.add("narrative", encodeNarrative(saveGame.getNarrativeProgress()));
         root.add("worldMemory", encodeWorldMemory(saveGame.getWorldMemory()));
+        root.add("npcRoster", encodeNpcRoster(saveGame.getNpcRosterProgress()));
         root.add("character", encodeCharacter(saveGame.getCharacter()));
         return GSON.toJson(root);
     }
@@ -74,6 +81,9 @@ final class SaveGameJsonCodec {
             WorldMemory worldMemory = version >= 4 && root.has("worldMemory")
                     ? decodeWorldMemory(required(root, "worldMemory").getAsJsonObject())
                     : WorldMemory.empty();
+            NpcRosterProgress npcRoster = version >= 5 && root.has("npcRoster")
+                    ? decodeNpcRoster(required(root, "npcRoster").getAsJsonObject())
+                    : NpcRosterProgress.empty();
 
             return new SaveGame(
                     required(root, "slotId").getAsString(),
@@ -82,6 +92,7 @@ final class SaveGameJsonCodec {
                     exploration,
                     narrative,
                     worldMemory,
+                    npcRoster,
                     optionalString(root, "lastScreen", "game"),
                     required(root, "createdAt").getAsLong(),
                     required(root, "updatedAt").getAsLong()
@@ -351,6 +362,85 @@ final class SaveGameJsonCodec {
                 decisions,
                 history
         );
+    }
+
+    private JsonObject encodeNpcRoster(NpcRosterProgress progress) {
+        JsonObject json = new JsonObject();
+        JsonObject relationships = new JsonObject();
+        for (Map.Entry<String, NpcRelationshipState> entry : progress.getRelationships().entrySet()) {
+            NpcRelationshipState state = entry.getValue();
+            JsonObject stateJson = new JsonObject();
+            stateJson.addProperty("approval", state.getApproval());
+            stateJson.addProperty("companionStatus", state.getCompanionStatus().name());
+            JsonObject objectives = new JsonObject();
+            for (Map.Entry<String, NpcObjectiveStatus> objective : state.getObjectives().entrySet()) {
+                objectives.addProperty(objective.getKey(), objective.getValue().name());
+            }
+            stateJson.add("objectives", objectives);
+            stateJson.add("resolvedInteractions", encodeStrings(state.getResolvedInteractionIds()));
+            relationships.add(entry.getKey(), stateJson);
+        }
+        json.add("relationships", relationships);
+
+        JsonArray history = new JsonArray();
+        for (NpcRelationshipEvent event : progress.getHistory()) {
+            JsonObject eventJson = new JsonObject();
+            eventJson.addProperty("sequence", event.getSequence());
+            eventJson.addProperty("type", event.getType().name());
+            eventJson.addProperty("npcId", event.getNpcId());
+            eventJson.addProperty("actionId", event.getActionId());
+            eventJson.addProperty("approvalBefore", event.getApprovalBefore());
+            eventJson.addProperty("approvalAfter", event.getApprovalAfter());
+            eventJson.addProperty("statusBefore", event.getStatusBefore().name());
+            eventJson.addProperty("statusAfter", event.getStatusAfter().name());
+            eventJson.addProperty("summary", event.getSummary());
+            history.add(eventJson);
+        }
+        json.add("history", history);
+        return json;
+    }
+
+    private NpcRosterProgress decodeNpcRoster(JsonObject json) {
+        LinkedHashMap<String, NpcRelationshipState> relationships = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry
+                : required(json, "relationships").getAsJsonObject().entrySet()) {
+            JsonObject state = entry.getValue().getAsJsonObject();
+            LinkedHashMap<String, NpcObjectiveStatus> objectives = new LinkedHashMap<>();
+            for (Map.Entry<String, JsonElement> objective
+                    : required(state, "objectives").getAsJsonObject().entrySet()) {
+                objectives.put(
+                        objective.getKey(),
+                        NpcObjectiveStatus.valueOf(objective.getValue().getAsString())
+                );
+            }
+            relationships.put(
+                    entry.getKey(),
+                    NpcRelationshipState.restore(
+                            entry.getKey(),
+                            required(state, "approval").getAsInt(),
+                            CompanionStatus.valueOf(required(state, "companionStatus").getAsString()),
+                            objectives,
+                            decodeStrings(required(state, "resolvedInteractions").getAsJsonArray())
+                    )
+            );
+        }
+
+        ArrayList<NpcRelationshipEvent> history = new ArrayList<>();
+        for (JsonElement element : required(json, "history").getAsJsonArray()) {
+            JsonObject event = element.getAsJsonObject();
+            history.add(new NpcRelationshipEvent(
+                    required(event, "sequence").getAsInt(),
+                    NpcRelationshipEventType.valueOf(required(event, "type").getAsString()),
+                    required(event, "npcId").getAsString(),
+                    required(event, "actionId").getAsString(),
+                    required(event, "approvalBefore").getAsInt(),
+                    required(event, "approvalAfter").getAsInt(),
+                    CompanionStatus.valueOf(required(event, "statusBefore").getAsString()),
+                    CompanionStatus.valueOf(required(event, "statusAfter").getAsString()),
+                    required(event, "summary").getAsString()
+            ));
+        }
+        return NpcRosterProgress.restore(relationships, history);
     }
 
     private JsonArray encodeStrings(Set<String> values) {

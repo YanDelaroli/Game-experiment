@@ -11,6 +11,7 @@ public final class SaveGame {
     private final ExplorationProgress explorationProgress;
     private final NarrativeProgress narrativeProgress;
     private final WorldMemory worldMemory;
+    private final NpcRosterProgress npcRosterProgress;
     private final String lastScreen;
     private final long createdAtEpochMillis;
     private final long updatedAtEpochMillis;
@@ -30,6 +31,7 @@ public final class SaveGame {
                 ExplorationProgress.initial(position),
                 NarrativeProgress.empty(),
                 WorldMemory.empty(),
+                NpcRosterProgress.empty(),
                 lastScreen,
                 createdAtEpochMillis,
                 updatedAtEpochMillis
@@ -52,6 +54,7 @@ public final class SaveGame {
                 explorationProgress,
                 NarrativeProgress.empty(),
                 WorldMemory.empty(),
+                NpcRosterProgress.empty(),
                 lastScreen,
                 createdAtEpochMillis,
                 updatedAtEpochMillis
@@ -75,6 +78,7 @@ public final class SaveGame {
                 explorationProgress,
                 narrativeProgress,
                 WorldMemory.empty(),
+                NpcRosterProgress.empty(),
                 lastScreen,
                 createdAtEpochMillis,
                 updatedAtEpochMillis
@@ -92,6 +96,32 @@ public final class SaveGame {
             long createdAtEpochMillis,
             long updatedAtEpochMillis
     ) {
+        this(
+                slotId,
+                character,
+                position,
+                explorationProgress,
+                narrativeProgress,
+                worldMemory,
+                NpcRosterProgress.empty(),
+                lastScreen,
+                createdAtEpochMillis,
+                updatedAtEpochMillis
+        );
+    }
+
+    public SaveGame(
+            String slotId,
+            CharacterProfile character,
+            WorldPosition position,
+            ExplorationProgress explorationProgress,
+            NarrativeProgress narrativeProgress,
+            WorldMemory worldMemory,
+            NpcRosterProgress npcRosterProgress,
+            String lastScreen,
+            long createdAtEpochMillis,
+            long updatedAtEpochMillis
+    ) {
         if (slotId == null || slotId.trim().isEmpty()) {
             throw new IllegalArgumentException("O slot do save é obrigatório.");
         }
@@ -101,6 +131,7 @@ public final class SaveGame {
         this.explorationProgress = Objects.requireNonNull(explorationProgress);
         this.narrativeProgress = Objects.requireNonNull(narrativeProgress);
         this.worldMemory = Objects.requireNonNull(worldMemory);
+        this.npcRosterProgress = Objects.requireNonNull(npcRosterProgress);
         this.lastScreen = lastScreen == null ? "game" : lastScreen;
         this.createdAtEpochMillis = createdAtEpochMillis;
         this.updatedAtEpochMillis = updatedAtEpochMillis;
@@ -113,35 +144,48 @@ public final class SaveGame {
 
     public SaveGame withPosition(WorldPosition newPosition) {
         return new SaveGame(
-                slotId, character, newPosition, explorationProgress, narrativeProgress, worldMemory, "game",
+                slotId, character, newPosition, explorationProgress, narrativeProgress, worldMemory,
+                npcRosterProgress, "game",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
 
     public SaveGame withCharacter(CharacterProfile newCharacter) {
         return new SaveGame(
-                slotId, newCharacter, position, explorationProgress, narrativeProgress, worldMemory, lastScreen,
+                slotId, newCharacter, position, explorationProgress, narrativeProgress, worldMemory,
+                npcRosterProgress, lastScreen,
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
 
     public SaveGame withExplorationProgress(ExplorationProgress newProgress) {
         return new SaveGame(
-                slotId, character, position, newProgress, narrativeProgress, worldMemory, "exploration",
+                slotId, character, position, newProgress, narrativeProgress, worldMemory,
+                npcRosterProgress, "exploration",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
 
     public SaveGame withNarrativeProgress(NarrativeProgress newProgress) {
         return new SaveGame(
-                slotId, character, position, explorationProgress, newProgress, worldMemory, "narrative",
+                slotId, character, position, explorationProgress, newProgress, worldMemory,
+                npcRosterProgress, "narrative",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
 
     public SaveGame withWorldMemory(WorldMemory newMemory) {
         return new SaveGame(
-                slotId, character, position, explorationProgress, narrativeProgress, newMemory, "world",
+                slotId, character, position, explorationProgress, narrativeProgress, newMemory,
+                npcRosterProgress, "world",
+                createdAtEpochMillis, System.currentTimeMillis()
+        );
+    }
+
+    public SaveGame withNpcRosterProgress(NpcRosterProgress newProgress) {
+        return new SaveGame(
+                slotId, character, position, explorationProgress, narrativeProgress, worldMemory,
+                newProgress, "npcs",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
@@ -152,6 +196,7 @@ public final class SaveGame {
     public ExplorationProgress getExplorationProgress() { return explorationProgress; }
     public NarrativeProgress getNarrativeProgress() { return narrativeProgress; }
     public WorldMemory getWorldMemory() { return worldMemory; }
+    public NpcRosterProgress getNpcRosterProgress() { return npcRosterProgress; }
     public String getLastScreen() { return lastScreen; }
     public long getCreatedAtEpochMillis() { return createdAtEpochMillis; }
     public long getUpdatedAtEpochMillis() { return updatedAtEpochMillis; }
