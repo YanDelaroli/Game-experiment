@@ -10,20 +10,27 @@ import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
+import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
 import com.yandelaroli.rpgsolo.core.model.Origin;
+import com.yandelaroli.rpgsolo.core.model.QuestProgress;
+import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.Talent;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 final class SaveGameJsonCodec {
     private static final Gson GSON = new Gson();
-    private static final int SCHEMA_VERSION = 2;
+    private static final int SCHEMA_VERSION = 3;
     private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
@@ -35,6 +42,7 @@ final class SaveGameJsonCodec {
         root.addProperty("updatedAt", saveGame.getUpdatedAtEpochMillis());
         root.add("position", encodePosition(saveGame.getPosition()));
         root.add("exploration", encodeExploration(saveGame.getExplorationProgress()));
+        root.add("narrative", encodeNarrative(saveGame.getNarrativeProgress()));
         root.add("character", encodeCharacter(saveGame.getCharacter()));
         return GSON.toJson(root);
     }
@@ -53,12 +61,16 @@ final class SaveGameJsonCodec {
             ExplorationProgress exploration = version >= 2 && root.has("exploration")
                     ? decodeExploration(required(root, "exploration").getAsJsonObject())
                     : ExplorationProgress.initial(position);
+            NarrativeProgress narrative = version >= 3 && root.has("narrative")
+                    ? decodeNarrative(required(root, "narrative").getAsJsonObject())
+                    : NarrativeProgress.empty();
 
             return new SaveGame(
                     required(root, "slotId").getAsString(),
                     character,
                     position,
                     exploration,
+                    narrative,
                     optionalString(root, "lastScreen", "game"),
                     required(root, "createdAt").getAsLong(),
                     required(root, "updatedAt").getAsLong()
@@ -176,7 +188,54 @@ final class SaveGameJsonCodec {
         );
     }
 
+    private JsonObject encodeNarrative(NarrativeProgress progress) {
+        JsonObject json = new JsonObject();
+        json.addProperty("storyId", progress.getStoryId());
+        json.addProperty("currentSceneId", progress.getCurrentSceneId());
+        json.add("flags", encodeStrings(progress.getFlags()));
+        json.add("decisions", encodeStrings(progress.getDecisionIds()));
+        JsonObject quests = new JsonObject();
+        for (Map.Entry<String, QuestProgress> entry : progress.getQuests().entrySet()) {
+            JsonObject quest = new JsonObject();
+            quest.addProperty("status", entry.getValue().getStatus().name());
+            quest.addProperty("outcomeId", entry.getValue().getOutcomeId());
+            quests.add(entry.getKey(), quest);
+        }
+        json.add("quests", quests);
+        json.addProperty("endingId", progress.getEndingId());
+        return json;
+    }
+
+    private NarrativeProgress decodeNarrative(JsonObject json) {
+        LinkedHashMap<String, QuestProgress> quests = new LinkedHashMap<>();
+        JsonObject questsJson = required(json, "quests").getAsJsonObject();
+        for (Map.Entry<String, JsonElement> entry : questsJson.entrySet()) {
+            JsonObject quest = entry.getValue().getAsJsonObject();
+            quests.put(
+                    entry.getKey(),
+                    QuestProgress.restore(
+                            QuestStatus.valueOf(required(quest, "status").getAsString()),
+                            optionalString(quest, "outcomeId", "")
+                    )
+            );
+        }
+        return NarrativeProgress.restore(
+                optionalString(json, "storyId", ""),
+                optionalString(json, "currentSceneId", ""),
+                decodeStrings(required(json, "flags").getAsJsonArray()),
+                decodeStringList(required(json, "decisions").getAsJsonArray()),
+                quests,
+                optionalString(json, "endingId", "")
+        );
+    }
+
     private JsonArray encodeStrings(Set<String> values) {
+        JsonArray json = new JsonArray();
+        for (String value : values) json.add(value);
+        return json;
+    }
+
+    private JsonArray encodeStrings(List<String> values) {
         JsonArray json = new JsonArray();
         for (String value : values) json.add(value);
         return json;
@@ -184,6 +243,12 @@ final class SaveGameJsonCodec {
 
     private Set<String> decodeStrings(JsonArray json) {
         LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (JsonElement value : json) values.add(value.getAsString());
+        return values;
+    }
+
+    private List<String> decodeStringList(JsonArray json) {
+        ArrayList<String> values = new ArrayList<>();
         for (JsonElement value : json) values.add(value.getAsString());
         return values;
     }

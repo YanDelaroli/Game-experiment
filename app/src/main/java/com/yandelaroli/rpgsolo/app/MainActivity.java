@@ -27,6 +27,8 @@ import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
+import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
+import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
@@ -37,6 +39,9 @@ import com.yandelaroli.rpgsolo.core.rules.ActionOutcome;
 import com.yandelaroli.rpgsolo.core.rules.Difficulty;
 import com.yandelaroli.rpgsolo.core.rules.EquipmentQuality;
 import com.yandelaroli.rpgsolo.core.rules.RuleEngine;
+import com.yandelaroli.rpgsolo.core.narrative.NarrativeDemoFactory;
+import com.yandelaroli.rpgsolo.core.narrative.NarrativeEngine;
+import com.yandelaroli.rpgsolo.core.narrative.NarrativeResult;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 import com.yandelaroli.rpgsolo.feature.character.CharacterCreationScreen;
 import com.yandelaroli.rpgsolo.feature.character.CharacterSheetScreen;
@@ -44,6 +49,7 @@ import com.yandelaroli.rpgsolo.feature.combat.CombatScreen;
 import com.yandelaroli.rpgsolo.feature.exploration.ExplorationScreen;
 import com.yandelaroli.rpgsolo.feature.game.GameScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
+import com.yandelaroli.rpgsolo.feature.narrative.NarrativeScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
 
 import java.util.ArrayList;
@@ -56,7 +62,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class MainActivity extends Activity {
-    private enum Screen { MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, CHECKS }
+    private enum Screen { MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE, CHECKS }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
@@ -100,6 +106,12 @@ public final class MainActivity extends Activity {
                                 + ", " + (activeSave.getExplorationProgress().getCurrentPosition().getY() + 1)
                                 + " • " + activeSave.getExplorationProgress().getDiscoveredLocationIds().size()
                                 + " locais"
+                                + (activeSave.getNarrativeProgress().isStarted()
+                                    ? "\nNarrativa: "
+                                        + (activeSave.getNarrativeProgress().isComplete()
+                                            ? "final " + activeSave.getNarrativeProgress().getEndingId()
+                                            : activeSave.getNarrativeProgress().getDecisionIds().size() + " decisões")
+                                    : "\nNarrativa: não iniciada")
                             : "";
                     displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
                         @Override public void onNewGame() { confirmNewGame(); }
@@ -208,6 +220,11 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onOpenNarrative() {
+                showNarrative();
+            }
+
+            @Override
             public void onSaveRequested() {
                 saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
             }
@@ -269,10 +286,31 @@ public final class MainActivity extends Activity {
         }));
     }
 
+    private void showNarrative() {
+        if (activeSave == null) return;
+        currentScreen = Screen.NARRATIVE;
+        navigationToken++;
+        displayScreen(NarrativeScreen.create(
+                this,
+                activeSave.getCharacter(),
+                activeSave.getNarrativeProgress(),
+                new NarrativeScreen.Listener() {
+                    @Override
+                    public void onProgressChanged(NarrativeProgress progress) {
+                        activeSave = activeSave.withNarrativeProgress(progress);
+                        scheduleAutosave();
+                    }
+
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+                }
+        ));
+    }
+
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem, as posições e as descobertas salvas neste aparelho.")
+                .setMessage("Esta ação remove o personagem, as posições, as descobertas e o progresso narrativo deste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -405,21 +443,45 @@ public final class MainActivity extends Activity {
                         : "A simulação determinística de exploração divergiu do estado esperado."
         ));
 
+        NarrativeEngine narrative = NarrativeDemoFactory.createEngine(
+                sample,
+                NarrativeProgress.empty(),
+                sides -> 20
+        );
+        NarrativeResult investigation = narrative.choose(NarrativeDemoFactory.INSPECT_CHOICE_ID);
+        NarrativeResult conclusion = narrative.choose(NarrativeDemoFactory.PRESENT_PROOF_CHOICE_ID);
+        boolean narrativePassed = investigation.isAccepted()
+                && conclusion.isAccepted()
+                && narrative.getProgress().isComplete()
+                && narrative.getProgress().getEndingId().equals(NarrativeDemoFactory.ACCORD_ENDING_ID)
+                && narrative.getProgress().getQuestProgress(NarrativeDemoFactory.QUEST_ID).getStatus()
+                    == QuestStatus.COMPLETED
+                && narrative.getProgress().getDecisionIds().size() == 2;
+        results.add(new ModuleCheckScreen.Result(
+                "Narrativa, diálogo e finais",
+                narrativePassed,
+                narrativePassed
+                        ? "Condição, teste crítico, duas decisões, solução da missão e final foram resolvidos."
+                        : "O ensaio determinístico não alcançou o desfecho narrativo esperado."
+        ));
+
         String testSlot = "module-self-check";
         long now = System.currentTimeMillis();
         SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now)
-                .withExplorationProgress(exploration.getProgress());
+                .withExplorationProgress(exploration.getProgress())
+                .withNarrativeProgress(narrative.getProgress());
         try {
             repository.save(testSave);
             Optional<SaveGame> restored = repository.findById(testSlot);
             boolean roundTripPassed = restored.isPresent()
                     && restored.get().getCharacter().getName().equals(sample.getName())
                     && restored.get().getPosition().equals(new WorldPosition(7, 2))
-                    && restored.get().getExplorationProgress().equals(exploration.getProgress());
+                    && restored.get().getExplorationProgress().equals(exploration.getProgress())
+                    && restored.get().getNarrativeProgress().equals(narrative.getProgress());
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Personagem, posições e progresso da exploração foram restaurados no banco local."
+                    roundTripPassed ? "Personagem, exploração e progresso narrativo foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -431,7 +493,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, ficha, regras, combate, exploração, narrativa, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -537,6 +599,7 @@ public final class MainActivity extends Activity {
             case RULES:
             case COMBAT:
             case EXPLORATION:
+            case NARRATIVE:
                 showGame();
                 break;
             case GAME:

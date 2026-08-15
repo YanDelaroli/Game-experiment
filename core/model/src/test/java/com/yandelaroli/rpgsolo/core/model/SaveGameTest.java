@@ -42,4 +42,16 @@ public class SaveGameTest {
         assertEquals(new WorldPosition(6, 4), updated.getExplorationProgress().getCurrentPosition());
         assertTrue(updated.getExplorationProgress().hasDiscoveredLocation("lantern-bridge"));
     }
+
+    @Test
+    public void narrativeProgressSurvivesOtherSaveUpdates() {
+        SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
+        NarrativeProgress narrative = NarrativeProgress.started("demo", "opening");
+        SaveGame updated = original.withNarrativeProgress(narrative)
+                .withPosition(new WorldPosition(6, 4))
+                .withExplorationProgress(original.getExplorationProgress());
+
+        assertEquals(narrative, updated.getNarrativeProgress());
+        assertEquals("exploration", updated.getLastScreen());
+    }
 }

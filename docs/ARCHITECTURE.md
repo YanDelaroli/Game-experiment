@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1, 2, 3 e 4
+# Arquitetura dos Módulos 1 a 5
 
 ## Princípios
 
@@ -7,9 +7,10 @@
 - **Regras reproduzíveis:** `:core:rules` recebe uma fonte de dados por contrato, permitindo testes com resultados fixos.
 - **Combate isolado:** `:core:combat` é Java puro, reutiliza a resolução de d20 e não depende de Android nem da interface.
 - **Exploração isolada:** `:core:exploration` é Java puro; mapa, viagem e eventos não dependem de Android nem de conteúdo narrativo.
+- **Narrativa orientada a dados:** `:core:narrative` é Java puro; histórias são grafos validados de cenas, escolhas, condições, efeitos e finais.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
-- **Incrementos substituíveis:** arena e mapa são sistemas testáveis, não uma campanha disfarçada; conteúdo narrativo será conectado depois.
+- **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
 
 ## Dependências
 
@@ -22,11 +23,13 @@ flowchart TD
     rulesFeature[":feature:rules"]
     combatFeature[":feature:combat"]
     explorationFeature[":feature:exploration"]
+    narrativeFeature[":feature:narrative"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
     combat[":core:combat"]
     exploration[":core:exploration"]
+    narrative[":core:narrative"]
     model[":core:model"]
 
     app --> menu
@@ -35,6 +38,7 @@ flowchart TD
     app --> rulesFeature
     app --> combatFeature
     app --> explorationFeature
+    app --> narrativeFeature
     app --> data
     app --> rules
     menu --> ui
@@ -52,6 +56,10 @@ flowchart TD
     explorationFeature --> ui
     exploration --> rules
     exploration --> model
+    narrativeFeature --> narrative
+    narrativeFeature --> ui
+    narrative --> rules
+    narrative --> model
     rules --> model
     ui --> model
     data --> model
@@ -89,18 +97,29 @@ A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, e
 5. `ExplorationScreen` apresenta status, inspeção, descobertas e histórico; `ExplorationMapView` apenas desenha e traduz toques em células.
 6. Cada mudança produz um novo `ExplorationProgress`, integrado ao autosave por `MainActivity`.
 
-Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mecânicas. Isso mantém o mapa independente do motor narrativo do próximo módulo.
+Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mecânicas. Isso mantém o mapa independente do motor narrativo conectado pela composição do aplicativo.
+
+## Fluxo narrativo
+
+1. `NarrativeStory` indexa e valida o grafo: cena inicial, destinos, escolhas únicas, missões e cenas terminais.
+2. `NarrativeEngine` filtra escolhas por marcas anteriores e por habilidades treinadas do personagem.
+3. Escolhas sociais ou investigativas criam um `ActionCheckRequest` e reutilizam o mesmo `RuleEngine` de d20.
+4. Sucesso e falha podem levar a cenas diferentes, adicionar ou remover marcas e atualizar a missão com desfechos distintos.
+5. `NarrativeTextVariant` muda a fala do NPC conforme decisões anteriores; cenas terminais registram um dos finais definidos.
+6. `NarrativeScreen` apenas apresenta a cena, cria os botões disponíveis e devolve o novo `NarrativeProgress` para o autosave.
+
+`NarrativeDemoFactory` fornece dois atos curtos para provar o sistema. Esse conteúdo não define o mundo nem a campanha que serão escritos no Módulo 14.
 
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal, a posição da cena e o progresso inicial de exploração.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena, a exploração inicial e uma narrativa ainda não iniciada.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
-4. Movimento agenda um autosave curto; o botão Salvar força a gravação imediata.
+4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 2`. O leitor continua aceitando `schemaVersion = 1` e cria um progresso inicial de exploração a partir da posição antiga, sem apagar o personagem. O codec usa Gson tanto no Android quanto nos testes JVM; uma fixture legada verifica a migração completa em cada execução da CI.
+O JSON possui `schemaVersion = 3`. O leitor continua aceitando os schemas 1 e 2: cria progresso de exploração quando necessário e inicia a narrativa vazia, sem apagar personagem, posição ou descobertas. O schema 3 grava história, cena, marcas, decisões, estados das missões e final. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis, missões, recompensas nem encontros conectados ao combate. Os eventos são apenas registros de viagem. O combate continua como arena de treinamento independente. Tabelas de inventário, missões, NPCs e memória do mundo serão acrescentadas quando seus domínios existirem.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem. O combate permanece uma arena de treinamento independente. A missão narrativa demonstra estados e desfechos, mas ainda não altera NPCs, cidades, facções, itens ou política global; essa memória do mundo pertence ao Módulo 6.

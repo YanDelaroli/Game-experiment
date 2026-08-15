@@ -20,6 +20,7 @@ public final class GameScreen {
         void onOpenRules();
         void onOpenCombat();
         void onOpenExploration();
+        void onOpenNarrative();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -98,6 +99,10 @@ public final class GameScreen {
         Button explorationButton = UiKit.primaryButton(context, "Explorar o mapa da Fronteira");
         explorationButton.setOnClickListener(view -> listener.onOpenExploration());
         root.addView(explorationButton);
+
+        Button narrativeButton = UiKit.primaryButton(context, "Iniciar o ensaio narrativo");
+        narrativeButton.setOnClickListener(view -> listener.onOpenNarrative());
+        root.addView(narrativeButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());

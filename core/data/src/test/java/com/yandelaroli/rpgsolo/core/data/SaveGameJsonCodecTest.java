@@ -1,15 +1,19 @@
 package com.yandelaroli.rpgsolo.core.data;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
+import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
 import com.yandelaroli.rpgsolo.core.model.Origin;
+import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.Talent;
@@ -17,8 +21,11 @@ import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 
 public class SaveGameJsonCodecTest {
     private static final String LEGACY_V1_PAYLOAD = """
@@ -75,6 +82,27 @@ public class SaveGameJsonCodecTest {
         assertTrue(migrated.getExplorationProgress().getDiscoveredLocationIds().isEmpty());
         assertEquals(0, migrated.getExplorationProgress().getTraveledHours());
         assertEquals(0, migrated.getExplorationProgress().getEventCount());
+        assertFalse(migrated.getNarrativeProgress().isStarted());
+    }
+
+    @Test
+    public void migratesSchemaTwoWithoutLosingExploration() {
+        JsonObject legacy = JsonParser.parseString(LEGACY_V1_PAYLOAD).getAsJsonObject();
+        legacy.addProperty("schemaVersion", 2);
+        JsonObject exploration = new JsonObject();
+        exploration.add("currentPosition", JsonParser.parseString("{\"x\":8,\"y\":3}"));
+        exploration.add("visitedCells", JsonParser.parseString("[\"7:3\",\"8:3\"]"));
+        exploration.add("discoveredLocations", JsonParser.parseString("[\"lantern-bridge\"]"));
+        exploration.addProperty("traveledHours", 4);
+        exploration.addProperty("eventCount", 2);
+        legacy.add("exploration", exploration);
+
+        SaveGame migrated = codec.decode(legacy.toString());
+
+        assertEquals(new WorldPosition(8, 3), migrated.getExplorationProgress().getCurrentPosition());
+        assertTrue(migrated.getExplorationProgress().hasDiscoveredLocation("lantern-bridge"));
+        assertEquals(4, migrated.getExplorationProgress().getTraveledHours());
+        assertFalse(migrated.getNarrativeProgress().isStarted());
     }
 
     @Test
@@ -87,6 +115,7 @@ public class SaveGameJsonCodecTest {
                 character(),
                 new WorldPosition(5, 4),
                 exploration,
+                narrativeProgress(),
                 "exploration",
                 1_000L,
                 2_000L
@@ -95,11 +124,12 @@ public class SaveGameJsonCodecTest {
         String payload = codec.encode(original);
         SaveGame restored = codec.decode(payload);
 
-        assertEquals(2, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
+        assertEquals(3, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
         assertEquals(original.getSlotId(), restored.getSlotId());
         assertEquals(original.getCharacter().getName(), restored.getCharacter().getName());
         assertEquals(original.getPosition(), restored.getPosition());
         assertEquals(exploration, restored.getExplorationProgress());
+        assertEquals(original.getNarrativeProgress(), restored.getNarrativeProgress());
         assertEquals("exploration", restored.getLastScreen());
         assertEquals(1_000L, restored.getCreatedAtEpochMillis());
         assertEquals(2_000L, restored.getUpdatedAtEpochMillis());
@@ -138,6 +168,19 @@ public class SaveGameJsonCodecTest {
                 0,
                 35,
                 12
+        );
+    }
+
+    private NarrativeProgress narrativeProgress() {
+        LinkedHashMap<String, QuestProgress> quests = new LinkedHashMap<>();
+        quests.put("bridge-crisis", QuestProgress.completed("evidence"));
+        return NarrativeProgress.restore(
+                "bridge-bell-demo",
+                "ending-accord",
+                new LinkedHashSet<>(Arrays.asList("proof-found", "bridge-saved")),
+                Arrays.asList("inspect-seal", "present-proof"),
+                quests,
+                "accord"
         );
     }
 }
