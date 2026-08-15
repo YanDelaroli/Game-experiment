@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.RpgSolo" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#14181F</item>
+        <item name="android:navigationBarColor">#14181F</item>
+        <item name="android:colorAccent">#D3993E</item>
+        <item name="android:windowBackground">#14181F</item>
+    </style>
+</resources>

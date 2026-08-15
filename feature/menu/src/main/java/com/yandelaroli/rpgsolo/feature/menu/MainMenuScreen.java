@@ -1,0 +1,71 @@
+package com.yandelaroli.rpgsolo.feature.menu;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.yandelaroli.rpgsolo.core.ui.UiKit;
+
+public final class MainMenuScreen {
+    public interface Listener {
+        void onNewGame();
+        void onContinueGame();
+        void onDeleteSave();
+        void onRunModuleChecks();
+    }
+
+    private MainMenuScreen() {}
+
+    public static View create(Context context, boolean hasSave, String saveSummary, Listener listener) {
+        ScrollView scroll = UiKit.scrollScreen(context);
+        LinearLayout root = UiKit.verticalContainer(context);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.addView(UiKit.spacer(context, 52));
+
+        TextView emblem = UiKit.title(context, "✦");
+        emblem.setTextSize(52);
+        emblem.setTextColor(UiKit.COLOR_PRIMARY);
+        root.addView(emblem);
+        root.addView(UiKit.title(context, "RPG SOLO OFFLINE"));
+        root.addView(UiKit.subtitle(context, "Protótipo modular • Entrega 1"));
+
+        LinearLayout statusCard = UiKit.card(context);
+        statusCard.addView(UiKit.sectionTitle(context, hasSave ? "Jornada encontrada" : "Nenhuma jornada iniciada"));
+        statusCard.addView(UiKit.body(context, hasSave
+                ? saveSummary
+                : "Crie um personagem e teste a base 2D totalmente sem internet."));
+        root.addView(statusCard);
+
+        Button continueButton = UiKit.primaryButton(context, "Continuar");
+        continueButton.setEnabled(hasSave);
+        continueButton.setAlpha(hasSave ? 1f : 0.45f);
+        continueButton.setOnClickListener(view -> listener.onContinueGame());
+        root.addView(continueButton);
+
+        Button newGameButton = UiKit.secondaryButton(context, hasSave ? "Criar novo personagem" : "Criar personagem");
+        newGameButton.setOnClickListener(view -> listener.onNewGame());
+        root.addView(newGameButton);
+
+        Button checkButton = UiKit.secondaryButton(context, "Verificar o Módulo 1");
+        checkButton.setOnClickListener(view -> listener.onRunModuleChecks());
+        root.addView(checkButton);
+
+        if (hasSave) {
+            Button deleteButton = UiKit.dangerButton(context, "Apagar save local");
+            deleteButton.setOnClickListener(view -> listener.onDeleteSave());
+            root.addView(deleteButton);
+        }
+
+        root.addView(UiKit.spacer(context, 20));
+        TextView offline = UiKit.muted(context, "Sem conta • Sem anúncios • Sem permissão de internet");
+        offline.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.addView(offline);
+
+        scroll.addView(root);
+        return scroll;
+    }
+}
