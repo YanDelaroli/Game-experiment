@@ -40,10 +40,14 @@ public final class RuleEngine {
         ));
 
         EquipmentQuality equipment = request.getEquipmentQuality();
+        int equippedItemBonus = request.getEquippedItemBonus();
         modifiers.add(new RuleModifier(
                 ModifierSource.EQUIPMENT,
-                equipment.getDisplayName(),
-                equipment.getModifier()
+                equipment.getDisplayName()
+                        + (equippedItemBonus == 0
+                            ? ""
+                            : " + itens equipados " + signed(equippedItemBonus)),
+                equipment.getModifier() + equippedItemBonus
         ));
 
         for (ActionCondition condition : request.getConditions()) {
@@ -94,5 +98,9 @@ public final class RuleEngine {
             return ActionOutcome.CRITICAL_FAILURE;
         }
         return total >= targetNumber ? ActionOutcome.SUCCESS : ActionOutcome.FAILURE;
+    }
+
+    private static String signed(int value) {
+        return value > 0 ? "+" + value : Integer.toString(value);
     }
 }

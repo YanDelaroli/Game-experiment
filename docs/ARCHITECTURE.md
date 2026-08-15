@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 8
+# Arquitetura dos Módulos 1 a 9
 
 ## Princípios
 
@@ -11,6 +11,7 @@
 - **Memória auditável:** `:core:world` é Java puro; fatos atuais derivam de transições tipadas e mantêm um histórico sequencial.
 - **Relações pessoais isoladas:** `:core:npc` é Java puro; personalidade, objetivos e aprovação produzem consequências determinísticas sem depender da interface.
 - **Política independente:** `:core:faction` é Java puro; reputações, missões exclusivas e conflitos não alteram silenciosamente relações pessoais.
+- **Posse separada do conteúdo:** `:core:inventory` é Java puro; o save guarda estado e identificadores, enquanto peso, raridade, efeito e descrição pertencem ao catálogo.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -30,6 +31,7 @@ flowchart TD
     worldFeature[":feature:world"]
     npcFeature[":feature:npc"]
     factionFeature[":feature:faction"]
+    inventoryFeature[":feature:inventory"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
@@ -39,6 +41,7 @@ flowchart TD
     world[":core:world"]
     npc[":core:npc"]
     faction[":core:faction"]
+    inventory[":core:inventory"]
     model[":core:model"]
 
     app --> menu
@@ -51,6 +54,7 @@ flowchart TD
     app --> worldFeature
     app --> npcFeature
     app --> factionFeature
+    app --> inventoryFeature
     app --> data
     app --> rules
     menu --> ui
@@ -63,6 +67,7 @@ flowchart TD
     combatFeature --> combat
     combatFeature --> ui
     combat --> rules
+    combat --> inventory
     combat --> model
     explorationFeature --> exploration
     explorationFeature --> ui
@@ -81,6 +86,9 @@ flowchart TD
     factionFeature --> faction
     factionFeature --> ui
     faction --> model
+    inventoryFeature --> inventory
+    inventoryFeature --> ui
+    inventory --> model
     rules --> model
     ui --> model
     data --> model
@@ -100,14 +108,14 @@ A interface usa `RandomDiceRoller`; os testes injetam valores fixos ou sementes 
 
 ## Fluxo do combate
 
-1. `CombatScenarioFactory` transforma atributos e habilidades do personagem em estatísticas de combate e cria a arena de treinamento.
+1. `CombatScenarioFactory` transforma atributos, habilidades e bônus do equipamento em estatísticas de combate e cria a arena de treinamento.
 2. `CombatScreen` envia movimento, habilidade ou fim de turno ao `CombatEngine`.
 3. O motor valida ações, alcance, ocupação, energia e alvo antes de alterar o estado.
 4. Ataques usam d20 e a mesma classificação de críticos de `RuleEngine`; o dano usa o dado da arma ou habilidade.
 5. No turno inimigo, os estados são processados e a IA escolhe entre ataque adjacente, ataque à distância e aproximação.
 6. `CombatCanvasView` apenas desenha o estado atual e encaminha a célula tocada para seleção.
 
-A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, energia e inimigos não são gravados no save nesta entrega; essa separação evita antecipar memória de mundo, inventário e campanha.
+A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, energia e inimigos não são gravados no save; somente a carga persistente fornece bônus ao novo treinamento, sem transformar a arena em combate de campanha.
 
 ## Fluxo da exploração
 
@@ -166,16 +174,28 @@ NPCs não recrutáveis sempre permanecem `NPC_ONLY`. Abandono e traição são t
 
 A reputação fica entre -100 e +100 e possui os níveis hostil, desconfiada, neutra, respeitada e aliada. Uma decisão ou missão já resolvida é idempotente, e um conflito encerrado não aceita silenciosamente outro vencedor.
 
+## Fluxo do inventário e dos equipamentos
+
+1. `InventoryDemoFactory` fornece nove itens originais de prova e limites explícitos de tipos e peso.
+2. `InventoryEngine` valida pilhas e carga antes de receber ou descartar qualquer unidade, sem alterações parciais em caso de recusa.
+3. Itens equipáveis ocupam mão principal, mão secundária, cabeça, corpo ou acessório; uma arma de duas mãos ocupa e libera os dois slots como uma única cópia.
+4. Modificadores são somados uma vez por item equipado. Defesa e ataques são entregues ao `CombatScenarioFactory`, bônus gerais ao `RuleEngine`, e capacidade de carga também pode vir do equipamento.
+5. Consumíveis restauram vida ou energia no `CharacterProfile` e só reduzem a pilha quando produzem efeito. Itens de missão recusam descarte.
+6. Cada mudança cria um `InventoryEvent` sequencial. `InventoryProgress` mantém quantidades, slots, descobertas e histórico em fotografias imutáveis.
+7. `InventoryScreen` permite receber o conjunto de teste, inspecionar raridade e peso, equipar, consumir e descartar; `MainActivity` integra personagem e inventário ao mesmo autosave.
+
+O catálogo não é serializado. Assim, a campanha futura poderá associar recompensas narrativas aos mesmos identificadores sem duplicar descrições ou transformar o save em fonte de definições. Itens desconhecidos de versões futuras são preservados pelo estado salvo.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações e política ainda vazias.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações, política e inventário ainda vazios.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
 4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 6`. O leitor continua aceitando os schemas 1 a 5: cria exploração, narrativa, memória, elenco ou política vazia quando o campo ainda não existia, sem apagar dados anteriores. O schema 6 grava reputações, missões, conflitos, consequências, decisões resolvidas e histórico político. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam todas as migrações em cada execução da CI.
+O JSON possui `schemaVersion = 7`. O leitor continua aceitando os schemas 1 a 6: cria exploração, narrativa, memória, elenco, política ou inventário vazio quando o campo ainda não existia, sem apagar dados anteriores. O schema 7 grava quantidades, slots, descobertas e histórico do inventário. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam todas as migrações em cada execução da CI.
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem. O combate permanece uma arena de treinamento independente. Facções e NPCs ainda não carregam, concedem ou exigem itens reais; inventário e equipamento pertencem ao Módulo 9. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem e os itens são concedidos por um laboratório, não por missões da campanha. A progressão distribuível, especializações e novas habilidades pertencem ao Módulo 10. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.

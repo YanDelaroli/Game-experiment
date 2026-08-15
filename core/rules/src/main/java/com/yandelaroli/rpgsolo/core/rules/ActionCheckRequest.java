@@ -13,6 +13,7 @@ public final class ActionCheckRequest {
     private final Skill skill;
     private final Difficulty difficulty;
     private final EquipmentQuality equipmentQuality;
+    private final int equippedItemBonus;
     private final EnumSet<ActionCondition> conditions;
 
     public ActionCheckRequest(
@@ -22,10 +23,25 @@ public final class ActionCheckRequest {
             EquipmentQuality equipmentQuality,
             Set<ActionCondition> conditions
     ) {
+        this(character, skill, difficulty, equipmentQuality, 0, conditions);
+    }
+
+    public ActionCheckRequest(
+            CharacterProfile character,
+            Skill skill,
+            Difficulty difficulty,
+            EquipmentQuality equipmentQuality,
+            int equippedItemBonus,
+            Set<ActionCondition> conditions
+    ) {
         this.character = Objects.requireNonNull(character, "O personagem é obrigatório.");
         this.skill = Objects.requireNonNull(skill, "A habilidade é obrigatória.");
         this.difficulty = Objects.requireNonNull(difficulty, "A dificuldade é obrigatória.");
         this.equipmentQuality = Objects.requireNonNull(equipmentQuality, "O equipamento é obrigatório.");
+        if (equippedItemBonus < -10 || equippedItemBonus > 10) {
+            throw new IllegalArgumentException("O bônus dos itens equipados precisa ficar entre -10 e 10.");
+        }
+        this.equippedItemBonus = equippedItemBonus;
         Objects.requireNonNull(conditions, "A lista de condições é obrigatória.");
         this.conditions = conditions.isEmpty()
                 ? EnumSet.noneOf(ActionCondition.class)
@@ -47,6 +63,8 @@ public final class ActionCheckRequest {
     public EquipmentQuality getEquipmentQuality() {
         return equipmentQuality;
     }
+
+    public int getEquippedItemBonus() { return equippedItemBonus; }
 
     public Set<ActionCondition> getConditions() {
         return Collections.unmodifiableSet(conditions);

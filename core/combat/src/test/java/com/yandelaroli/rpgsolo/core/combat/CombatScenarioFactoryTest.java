@@ -1,5 +1,8 @@
 package com.yandelaroli.rpgsolo.core.combat;
 
+import com.yandelaroli.rpgsolo.core.inventory.InventoryDemoFactory;
+import com.yandelaroli.rpgsolo.core.inventory.InventoryEngine;
+import com.yandelaroli.rpgsolo.core.model.InventoryProgress;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
@@ -42,6 +45,28 @@ public class CombatScenarioFactoryTest {
                 engine.findUnit(CombatScenarioFactory.RAIDER_ID).orElseThrow().getMeleeOnHitStatus());
         assertEquals(CombatStatusType.POISONED,
                 engine.findUnit(CombatScenarioFactory.MIREFANG_ID).orElseThrow().getMeleeOnHitStatus());
+    }
+
+    @Test
+    public void equippedItemsModifyTrainingCombatStats() {
+        CharacterProfile character = character();
+        InventoryEngine inventory = InventoryDemoFactory.createEngine(
+                InventoryProgress.empty(), character
+        );
+        InventoryDemoFactory.addDemoKit(inventory);
+        inventory.equip(InventoryDemoFactory.IRON_SWORD_ID, "test");
+        inventory.equip(InventoryDemoFactory.LANTERN_SHIELD_ID, "test");
+        inventory.equip(InventoryDemoFactory.WARDEN_MAIL_ID, "test");
+
+        CombatUnit player = CombatScenarioFactory.createTraining(
+                character,
+                inventory.getBonuses(),
+                sides -> Math.min(10, sides)
+        ).getPlayer();
+
+        assertEquals(5, player.getMeleeAttackBonus());
+        assertEquals(3, player.getRangedAttackBonus());
+        assertEquals(16, player.getDefense());
     }
 
     private CharacterProfile character() {

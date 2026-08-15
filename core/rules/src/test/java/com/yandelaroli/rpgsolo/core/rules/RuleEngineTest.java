@@ -137,6 +137,26 @@ public class RuleEngineTest {
         assertEquals(ActionOutcome.CRITICAL_FAILURE, RuleEngine.determineOutcome(1, 30, 10));
     }
 
+    @Test
+    public void persistentEquippedItemBonusJoinsEquipmentModifier() {
+        ActionCheckRequest request = new ActionCheckRequest(
+                trainedCharacter(),
+                Skill.MELEE,
+                Difficulty.DEMANDING,
+                EquipmentQuality.NEUTRAL,
+                1,
+                EnumSet.noneOf(ActionCondition.class)
+        );
+
+        ActionCheckResult result = new RuleEngine(sides -> 10).resolve(request);
+
+        RuleModifier equipment = result.getModifiers().get(2);
+        assertEquals(ModifierSource.EQUIPMENT, equipment.getSource());
+        assertEquals(1, equipment.getValue());
+        assertEquals(5, result.getTotalModifier());
+        assertEquals(ActionOutcome.SUCCESS, result.getOutcome());
+    }
+
     private CharacterProfile trainedCharacter() {
         return new CharacterBuilder()
                 .setName("Ari")

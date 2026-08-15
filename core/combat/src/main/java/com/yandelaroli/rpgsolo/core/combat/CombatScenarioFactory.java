@@ -1,5 +1,6 @@
 package com.yandelaroli.rpgsolo.core.combat;
 
+import com.yandelaroli.rpgsolo.core.inventory.InventoryBonuses;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.Skill;
@@ -21,7 +22,16 @@ public final class CombatScenarioFactory {
     private CombatScenarioFactory() {}
 
     public static CombatEngine createTraining(CharacterProfile character, DiceRoller diceRoller) {
+        return createTraining(character, InventoryBonuses.none(), diceRoller);
+    }
+
+    public static CombatEngine createTraining(
+            CharacterProfile character,
+            InventoryBonuses equipmentBonuses,
+            DiceRoller diceRoller
+    ) {
         Objects.requireNonNull(character, "O personagem é obrigatório.");
+        Objects.requireNonNull(equipmentBonuses, "Os bônus de equipamento são obrigatórios.");
         int strengthBonus = RuleEngine.attributeModifierFor(character.getEffectiveAttribute(Attribute.STRENGTH));
         int agilityBonus = RuleEngine.attributeModifierFor(character.getEffectiveAttribute(Attribute.AGILITY));
         int meleeTraining = character.getTrainedSkills().contains(Skill.MELEE) ? RuleEngine.TRAINED_SKILL_BONUS : 0;
@@ -37,9 +47,9 @@ public final class CombatScenarioFactory {
                 character.getMaxHealth(),
                 character.getMaxEnergy(),
                 character.getMaxEnergy(),
-                Math.max(8, 10 + agilityBonus),
-                strengthBonus + meleeTraining,
-                agilityBonus + rangedTraining,
+                Math.max(8, 10 + agilityBonus + equipmentBonuses.getDefenseBonus()),
+                strengthBonus + meleeTraining + equipmentBonuses.getMeleeAttackBonus(),
+                agilityBonus + rangedTraining + equipmentBonuses.getRangedAttackBonus(),
                 2,
                 1,
                 DieType.D6,
