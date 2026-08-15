@@ -10,10 +10,16 @@ import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
+import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
 import com.yandelaroli.rpgsolo.core.model.ImportantDecision;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
+import com.yandelaroli.rpgsolo.core.model.NpcObjectiveStatus;
+import com.yandelaroli.rpgsolo.core.model.NpcRelationshipEvent;
+import com.yandelaroli.rpgsolo.core.model.NpcRelationshipEventType;
+import com.yandelaroli.rpgsolo.core.model.NpcRelationshipState;
+import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
@@ -91,6 +97,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(0, migrated.getExplorationProgress().getEventCount());
         assertFalse(migrated.getNarrativeProgress().isStarted());
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
+        assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
     }
 
     @Test
@@ -112,6 +119,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(4, migrated.getExplorationProgress().getTraveledHours());
         assertFalse(migrated.getNarrativeProgress().isStarted());
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
+        assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
     }
 
     @Test
@@ -120,6 +128,7 @@ public class SaveGameJsonCodecTest {
         JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
         legacy.addProperty("schemaVersion", 3);
         legacy.remove("worldMemory");
+        legacy.remove("npcRoster");
 
         SaveGame migrated = codec.decode(legacy.toString());
 
@@ -127,6 +136,23 @@ public class SaveGameJsonCodecTest {
         assertEquals(current.getExplorationProgress(), migrated.getExplorationProgress());
         assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
+        assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
+    }
+
+    @Test
+    public void migratesSchemaFourWithoutLosingWorldMemory() {
+        SaveGame current = saveWithAllProgress();
+        JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
+        legacy.addProperty("schemaVersion", 4);
+        legacy.remove("npcRoster");
+
+        SaveGame migrated = codec.decode(legacy.toString());
+
+        assertEquals(current.getCharacter().getName(), migrated.getCharacter().getName());
+        assertEquals(current.getExplorationProgress(), migrated.getExplorationProgress());
+        assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
+        assertEquals(current.getWorldMemory(), migrated.getWorldMemory());
+        assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
     }
 
     @Test
@@ -139,13 +165,14 @@ public class SaveGameJsonCodecTest {
         String payload = codec.encode(original);
         SaveGame restored = codec.decode(payload);
 
-        assertEquals(4, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
+        assertEquals(5, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
         assertEquals(original.getSlotId(), restored.getSlotId());
         assertEquals(original.getCharacter().getName(), restored.getCharacter().getName());
         assertEquals(original.getPosition(), restored.getPosition());
         assertEquals(exploration, restored.getExplorationProgress());
         assertEquals(original.getNarrativeProgress(), restored.getNarrativeProgress());
         assertEquals(original.getWorldMemory(), restored.getWorldMemory());
+        assertEquals(original.getNpcRosterProgress(), restored.getNpcRosterProgress());
         assertEquals("exploration", restored.getLastScreen());
         assertEquals(1_000L, restored.getCreatedAtEpochMillis());
         assertEquals(2_000L, restored.getUpdatedAtEpochMillis());
@@ -214,6 +241,7 @@ public class SaveGameJsonCodecTest {
                 exploration,
                 narrativeProgress(),
                 worldMemory(),
+                npcRosterProgress(),
                 "exploration",
                 1_000L,
                 2_000L
@@ -258,6 +286,47 @@ public class SaveGameJsonCodecTest {
                                 "SAVED",
                                 "test",
                                 "A ponte foi salva."
+                        )
+                )
+        );
+    }
+
+    private NpcRosterProgress npcRosterProgress() {
+        LinkedHashMap<String, NpcObjectiveStatus> objectives = new LinkedHashMap<>();
+        objectives.put("protect-refugees", NpcObjectiveStatus.FULFILLED);
+        NpcRelationshipState brann = NpcRelationshipState.restore(
+                "brann-varo",
+                45,
+                CompanionStatus.HELPING,
+                objectives,
+                new LinkedHashSet<>(Collections.singletonList("brann-defend-refugees"))
+        );
+        LinkedHashMap<String, NpcRelationshipState> relationships = new LinkedHashMap<>();
+        relationships.put("brann-varo", brann);
+        return NpcRosterProgress.restore(
+                relationships,
+                Arrays.asList(
+                        new NpcRelationshipEvent(
+                                1,
+                                NpcRelationshipEventType.RECRUITED,
+                                "brann-varo",
+                                "recruit-brann-varo",
+                                0,
+                                0,
+                                CompanionStatus.AVAILABLE,
+                                CompanionStatus.ACTIVE,
+                                "Brann aceitou acompanhar o jogador."
+                        ),
+                        new NpcRelationshipEvent(
+                                2,
+                                NpcRelationshipEventType.HELP_OFFERED,
+                                "brann-varo",
+                                "brann-defend-refugees",
+                                0,
+                                45,
+                                CompanionStatus.ACTIVE,
+                                CompanionStatus.HELPING,
+                                "Brann decidiu ajudar ativamente."
                         )
                 )
         );

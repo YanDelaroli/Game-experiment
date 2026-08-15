@@ -77,4 +77,27 @@ public class SaveGameTest {
         assertEquals(memory, updated.getWorldMemory());
         assertEquals(NpcStatus.ALIVE, updated.getWorldMemory().findNpcStatus("iara").orElseThrow());
     }
+
+    @Test
+    public void npcRosterSurvivesEveryOtherSaveUpdate() {
+        SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
+        NpcRelationshipState npc = NpcRelationshipState.initial(
+                "brann",
+                CompanionStatus.ACTIVE,
+                java.util.Collections.singleton("protect")
+        );
+        NpcRosterProgress roster = NpcRosterProgress.restore(
+                java.util.Collections.singletonMap("brann", npc),
+                java.util.Collections.emptyList()
+        );
+
+        SaveGame updated = original.withNpcRosterProgress(roster)
+                .withPosition(new WorldPosition(6, 4))
+                .withNarrativeProgress(NarrativeProgress.started("demo", "opening"))
+                .withWorldMemory(original.getWorldMemory());
+
+        assertEquals(roster, updated.getNpcRosterProgress());
+        assertEquals(CompanionStatus.ACTIVE, updated.getNpcRosterProgress()
+                .requireRelationship("brann").getCompanionStatus());
+    }
 }

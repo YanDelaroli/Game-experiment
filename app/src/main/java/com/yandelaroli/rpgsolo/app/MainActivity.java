@@ -27,8 +27,11 @@ import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
+import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
+import com.yandelaroli.rpgsolo.core.model.NpcObjectiveStatus;
+import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
@@ -45,6 +48,9 @@ import com.yandelaroli.rpgsolo.core.rules.RuleEngine;
 import com.yandelaroli.rpgsolo.core.narrative.NarrativeDemoFactory;
 import com.yandelaroli.rpgsolo.core.narrative.NarrativeEngine;
 import com.yandelaroli.rpgsolo.core.narrative.NarrativeResult;
+import com.yandelaroli.rpgsolo.core.npc.NpcDemoFactory;
+import com.yandelaroli.rpgsolo.core.npc.NpcRelationshipEngine;
+import com.yandelaroli.rpgsolo.core.npc.NpcRelationshipResult;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryDemoFactory;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine;
@@ -56,6 +62,7 @@ import com.yandelaroli.rpgsolo.feature.exploration.ExplorationScreen;
 import com.yandelaroli.rpgsolo.feature.game.GameScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.narrative.NarrativeScreen;
+import com.yandelaroli.rpgsolo.feature.npc.NpcScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
 import com.yandelaroli.rpgsolo.feature.world.WorldMemoryScreen;
 
@@ -70,7 +77,7 @@ import java.util.function.Supplier;
 
 public final class MainActivity extends Activity {
     private enum Screen {
-        MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE, WORLD_MEMORY, CHECKS
+        MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE, WORLD_MEMORY, NPCS, CHECKS
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -123,6 +130,9 @@ public final class MainActivity extends Activity {
                                     : "\nNarrativa: não iniciada")
                                 + "\nMemória do mundo: " + activeSave.getWorldMemory().getFactCount()
                                 + " fatos • " + activeSave.getWorldMemory().getHistory().size() + " eventos"
+                                + "\nCompanheiros: "
+                                + activeSave.getNpcRosterProgress().getActiveCompanionCount() + " no grupo • "
+                                + activeSave.getNpcRosterProgress().getHelpingCompanionCount() + " ajudando"
                             : "";
                     displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
                         @Override public void onNewGame() { confirmNewGame(); }
@@ -241,6 +251,11 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onOpenNpcs() {
+                showNpcs();
+            }
+
+            @Override
             public void onSaveRequested() {
                 saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
             }
@@ -343,10 +358,30 @@ public final class MainActivity extends Activity {
         ));
     }
 
+    private void showNpcs() {
+        if (activeSave == null) return;
+        currentScreen = Screen.NPCS;
+        navigationToken++;
+        displayScreen(NpcScreen.create(
+                this,
+                activeSave.getNpcRosterProgress(),
+                new NpcScreen.Listener() {
+                    @Override
+                    public void onProgressChanged(NpcRosterProgress progress) {
+                        activeSave = activeSave.withNpcRosterProgress(progress);
+                        scheduleAutosave();
+                    }
+
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+                }
+        ));
+    }
+
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem, as posições, as descobertas, a narrativa e a memória do mundo deste aparelho.")
+                .setMessage("Esta ação remove o personagem, as posições, as descobertas, a narrativa, a memória do mundo e as relações com NPCs deste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -526,12 +561,57 @@ public final class MainActivity extends Activity {
                         : "A memória determinística não registrou todas as categorias esperadas."
         ));
 
+        NpcRelationshipEngine npcEngine = NpcDemoFactory.createEngine(NpcRosterProgress.empty());
+        List<NpcRelationshipResult> npcResults = new ArrayList<>();
+        npcResults.add(npcEngine.recruit(NpcDemoFactory.BRANN_ID));
+        npcResults.add(npcEngine.interact(
+                NpcDemoFactory.BRANN_ID,
+                NpcDemoFactory.requireInteraction(NpcDemoFactory.BRANN_ID, NpcDemoFactory.BRANN_HELP_ID)
+        ));
+        npcResults.add(npcEngine.recruit(NpcDemoFactory.MAELIS_ID));
+        npcResults.add(npcEngine.interact(
+                NpcDemoFactory.MAELIS_ID,
+                NpcDemoFactory.requireInteraction(NpcDemoFactory.MAELIS_ID, NpcDemoFactory.MAELIS_LEAVE_ID)
+        ));
+        npcResults.add(npcEngine.recruit(NpcDemoFactory.VESPER_ID));
+        npcResults.add(npcEngine.interact(
+                NpcDemoFactory.VESPER_ID,
+                NpcDemoFactory.requireInteraction(NpcDemoFactory.VESPER_ID, NpcDemoFactory.VESPER_BETRAY_ID)
+        ));
+        npcResults.add(npcEngine.interact(
+                NpcDemoFactory.IARA_ID,
+                NpcDemoFactory.requireInteraction(NpcDemoFactory.IARA_ID, NpcDemoFactory.IARA_APPROVE_ID)
+        ));
+        NpcRosterProgress npcProgress = npcEngine.getProgress();
+        boolean npcPassed = npcResults.stream().allMatch(
+                    result -> result.isAccepted() && result.isChanged()
+                )
+                && npcProgress.requireRelationship(NpcDemoFactory.BRANN_ID).getCompanionStatus()
+                    == CompanionStatus.HELPING
+                && npcProgress.requireRelationship(NpcDemoFactory.MAELIS_ID).getCompanionStatus()
+                    == CompanionStatus.LEFT
+                && npcProgress.requireRelationship(NpcDemoFactory.VESPER_ID).getCompanionStatus()
+                    == CompanionStatus.BETRAYED
+                && npcProgress.requireRelationship(NpcDemoFactory.IARA_ID).getCompanionStatus()
+                    == CompanionStatus.NPC_ONLY
+                && npcProgress.requireRelationship(NpcDemoFactory.BRANN_ID)
+                    .getObjectiveStatus(NpcDemoFactory.BRANN_OBJECTIVE_ID) == NpcObjectiveStatus.FULFILLED
+                && npcProgress.getHistory().size() == 7;
+        results.add(new ModuleCheckScreen.Result(
+                "NPCs e companheiros",
+                npcPassed,
+                npcPassed
+                        ? "Personalidades reagiram e produziram ajuda, abandono, traição e objetivo cumprido."
+                        : "A simulação de relações não alcançou todos os estados esperados."
+        ));
+
         String testSlot = "module-self-check";
         long now = System.currentTimeMillis();
         SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now)
                 .withExplorationProgress(exploration.getProgress())
                 .withNarrativeProgress(narrative.getProgress())
-                .withWorldMemory(worldMemory);
+                .withWorldMemory(worldMemory)
+                .withNpcRosterProgress(npcProgress);
         try {
             repository.save(testSave);
             Optional<SaveGame> restored = repository.findById(testSlot);
@@ -540,11 +620,12 @@ public final class MainActivity extends Activity {
                     && restored.get().getPosition().equals(new WorldPosition(7, 2))
                     && restored.get().getExplorationProgress().equals(exploration.getProgress())
                     && restored.get().getNarrativeProgress().equals(narrative.getProgress())
-                    && restored.get().getWorldMemory().equals(worldMemory);
+                    && restored.get().getWorldMemory().equals(worldMemory)
+                    && restored.get().getNpcRosterProgress().equals(npcProgress);
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Personagem, exploração, narrativa e memória do mundo foram restaurados no banco local."
+                    roundTripPassed ? "Personagem, exploração, narrativa, memória do mundo e relações com NPCs foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -556,7 +637,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória do mundo, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória do mundo, NPCs, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -664,6 +745,7 @@ public final class MainActivity extends Activity {
             case EXPLORATION:
             case NARRATIVE:
             case WORLD_MEMORY:
+            case NPCS:
                 showGame();
                 break;
             case GAME:
