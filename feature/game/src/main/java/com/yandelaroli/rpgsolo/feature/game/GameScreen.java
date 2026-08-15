@@ -21,6 +21,7 @@ public final class GameScreen {
         void onOpenCombat();
         void onOpenExploration();
         void onOpenNarrative();
+        void onOpenWorldMemory();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -103,6 +104,10 @@ public final class GameScreen {
         Button narrativeButton = UiKit.primaryButton(context, "Iniciar o ensaio narrativo");
         narrativeButton.setOnClickListener(view -> listener.onOpenNarrative());
         root.addView(narrativeButton);
+
+        Button worldMemoryButton = UiKit.primaryButton(context, "Abrir a memória do mundo");
+        worldMemoryButton.setOnClickListener(view -> listener.onOpenWorldMemory());
+        root.addView(worldMemoryButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());

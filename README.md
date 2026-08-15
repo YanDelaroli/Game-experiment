@@ -2,7 +2,7 @@
 
 Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 5 concluídos**. O motor narrativo está funcional com conteúdo de prova; a campanha original só será criada no Módulo 14.
+> Estado atual: **Módulos 1 a 6 concluídos**. A memória do mundo está funcional com conteúdo de prova; a campanha original só será criada no Módulo 14.
 
 ## O que já funciona
 
@@ -28,6 +28,11 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - missão demonstrativa com soluções por prova, acordo, intimidação ou mentira;
 - quatro finais demonstráveis, reações condicionais de NPC e histórico de decisões;
 - progresso narrativo persistido localmente com migração dos saves anteriores;
+- memória consultável de NPCs vivos ou mortos, cidades salvas ou destruídas e missões resolvidas;
+- registro de facções inimigas, personagens traídos, itens encontrados e decisões importantes;
+- histórico ordenado e imutável dos acontecimentos, com repetição idempotente e conflitos recusados;
+- tela própria para registrar, consultar e testar cada categoria da memória persistente;
+- save `schemaVersion = 4`, compatível com os schemas 1, 2 e 3;
 - cena 2D em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -46,6 +51,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:combat` | turnos, arena, ataques, dano, estados e IA básica |
 | `:core:exploration` | mapa, regiões, terrenos, locais, viagem e eventos regionais |
 | `:core:narrative` | atos, cenas, condições, escolhas, missões, consequências e finais |
+| `:core:world` | transições, consultas, idempotência e coerência da memória do mundo |
 | `:core:data` | serialização e persistência SQLite |
 | `:core:ui` | componentes visuais compartilhados e avatar 2D |
 | `:feature:menu` | menu principal |
@@ -55,6 +61,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:feature:combat` | arena 2D e controles do combate por turnos |
 | `:feature:exploration` | mapa 2D, inspeção, viagem e registro de descobertas |
 | `:feature:narrative` | diálogos ramificados, testes sociais, missão e finais de prova |
+| `:feature:world` | laboratório, inspeção de fatos e histórico do mundo |
 
 Mais detalhes estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). O escopo completo e a ordem dos próximos incrementos estão em [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -69,7 +76,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :core:narrative:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -90,8 +97,8 @@ Depois do build, a ausência da permissão de rede também pode ser conferida co
 ./scripts/verify-offline-apk.sh
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 5** no menu para testar personagem, progressão, regras, combate, exploração, narrativa, finais, SQLite e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 6** no menu para testar personagem, progressão, regras, combate, exploração, narrativa, memória do mundo, SQLite e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md) e [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md) e [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.

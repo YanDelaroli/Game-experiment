@@ -54,4 +54,27 @@ public class SaveGameTest {
         assertEquals(narrative, updated.getNarrativeProgress());
         assertEquals("exploration", updated.getLastScreen());
     }
+
+    @Test
+    public void worldMemorySurvivesEveryOtherSaveUpdate() {
+        SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
+        WorldMemory memory = WorldMemory.restore(
+                java.util.Collections.singletonMap("iara", NpcStatus.ALIVE),
+                java.util.Collections.emptyMap(),
+                java.util.Collections.emptyMap(),
+                java.util.Collections.emptySet(),
+                java.util.Collections.emptySet(),
+                java.util.Collections.emptySet(),
+                java.util.Collections.emptyMap(),
+                java.util.Collections.emptyList()
+        );
+
+        SaveGame updated = original.withWorldMemory(memory)
+                .withPosition(new WorldPosition(6, 4))
+                .withNarrativeProgress(NarrativeProgress.started("demo", "opening"))
+                .withExplorationProgress(original.getExplorationProgress());
+
+        assertEquals(memory, updated.getWorldMemory());
+        assertEquals(NpcStatus.ALIVE, updated.getWorldMemory().findNpcStatus("iara").orElseThrow());
+    }
 }
