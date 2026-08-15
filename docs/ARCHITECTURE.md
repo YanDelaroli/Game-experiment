@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 7
+# Arquitetura dos Módulos 1 a 8
 
 ## Princípios
 
@@ -10,6 +10,7 @@
 - **Narrativa orientada a dados:** `:core:narrative` é Java puro; histórias são grafos validados de cenas, escolhas, condições, efeitos e finais.
 - **Memória auditável:** `:core:world` é Java puro; fatos atuais derivam de transições tipadas e mantêm um histórico sequencial.
 - **Relações pessoais isoladas:** `:core:npc` é Java puro; personalidade, objetivos e aprovação produzem consequências determinísticas sem depender da interface.
+- **Política independente:** `:core:faction` é Java puro; reputações, missões exclusivas e conflitos não alteram silenciosamente relações pessoais.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -28,6 +29,7 @@ flowchart TD
     narrativeFeature[":feature:narrative"]
     worldFeature[":feature:world"]
     npcFeature[":feature:npc"]
+    factionFeature[":feature:faction"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
@@ -36,6 +38,7 @@ flowchart TD
     narrative[":core:narrative"]
     world[":core:world"]
     npc[":core:npc"]
+    faction[":core:faction"]
     model[":core:model"]
 
     app --> menu
@@ -47,6 +50,7 @@ flowchart TD
     app --> narrativeFeature
     app --> worldFeature
     app --> npcFeature
+    app --> factionFeature
     app --> data
     app --> rules
     menu --> ui
@@ -74,6 +78,9 @@ flowchart TD
     npcFeature --> npc
     npcFeature --> ui
     npc --> model
+    factionFeature --> faction
+    factionFeature --> ui
+    faction --> model
     rules --> model
     ui --> model
     data --> model
@@ -131,7 +138,7 @@ Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mec
 3. Uma alteração válida cria um novo `WorldMemoryEvent` com sequência, alvo, estado anterior, estado novo, origem e resumo.
 4. `WorldMemory` devolve uma nova fotografia imutável com mapas e conjuntos consultáveis para NPCs, cidades, missões, facções, traições, itens e decisões.
 5. `MainActivity` anexa essa fotografia ao `SaveGame` e agenda o mesmo autosave SQLite usado pelos demais sistemas.
-6. A tela apresenta os fatos atuais e o histórico em ordem reversa sem implementar ainda comportamento de NPC, reputação ou inventário.
+6. A tela apresenta os fatos atuais e o histórico em ordem reversa sem implementar comportamento de NPC, reputação numérica ou inventário dentro desse módulo genérico.
 
 Fatos repetidos não duplicam o histórico. NPC morto, cidade destruída, missão resolvida e decisão importante não podem ser revertidos sem uma regra futura explícita, evitando saves internamente contraditórios.
 
@@ -147,16 +154,28 @@ Fatos repetidos não duplicam o histórico. NPC morto, cidade destruída, missã
 
 NPCs não recrutáveis sempre permanecem `NPC_ONLY`. Abandono e traição são terminais nesta entrega; uma reversão futura precisará de regra narrativa explícita em vez de editar silenciosamente o save.
 
+## Fluxo de facções e política
+
+1. `FactionDemoFactory` define três grupos, um conflito, três decisões e três missões exclusivas de prova.
+2. `FactionEngine` reconcilia definições novas com o progresso salvo, iniciando reputações em zero sem apagar fatos existentes.
+3. Uma aliança altera independentemente a reputação das três facções, escala a disputa e libera somente a missão cujo requisito foi alcançado.
+4. A primeira aliança de um grupo exclusivo bloqueia as decisões rivais; aceitar sua missão marca as outras como `EXCLUDED`.
+5. A conclusão altera novamente as reputações, registra a missão, resolve o conflito com uma facção dominante e cria uma consequência política consultável.
+6. Cada alteração produz eventos sequenciais de reputação, missão, conflito ou desfecho, preservando o estado anterior e o novo.
+7. `FactionScreen` apresenta equilíbrio de poder, ideologias, objetivos, aliança, missão e histórico; `MainActivity` envia a fotografia ao autosave.
+
+A reputação fica entre -100 e +100 e possui os níveis hostil, desconfiada, neutra, respeitada e aliada. Uma decisão ou missão já resolvida é idempotente, e um conflito encerrado não aceita silenciosamente outro vencedor.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal, a posição da cena, a exploração inicial, narrativa, memória de mundo e relações ainda vazias.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações e política ainda vazias.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
 4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 5`. O leitor continua aceitando os schemas 1, 2, 3 e 4: cria progresso de exploração, narrativa, memória ou elenco vazio quando o campo ainda não existia, sem apagar dados anteriores. O schema 5 grava aprovação, estado do companheiro, objetivos, interações resolvidas e histórico completo das relações. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
+O JSON possui `schemaVersion = 6`. O leitor continua aceitando os schemas 1 a 5: cria exploração, narrativa, memória, elenco ou política vazia quando o campo ainda não existia, sem apagar dados anteriores. O schema 6 grava reputações, missões, conflitos, consequências, decisões resolvidas e histórico político. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam todas as migrações em cada execução da CI.
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem. O combate permanece uma arena de treinamento independente. As relações do laboratório não alteram ainda a memória geral do mundo nem possuem reputação de facção, inventário ou política. Esses comportamentos pertencem aos módulos 8 e 9. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem. O combate permanece uma arena de treinamento independente. Facções e NPCs ainda não carregam, concedem ou exigem itens reais; inventário e equipamento pertencem ao Módulo 9. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.

@@ -12,6 +12,7 @@ public final class SaveGame {
     private final NarrativeProgress narrativeProgress;
     private final WorldMemory worldMemory;
     private final NpcRosterProgress npcRosterProgress;
+    private final FactionProgress factionProgress;
     private final String lastScreen;
     private final long createdAtEpochMillis;
     private final long updatedAtEpochMillis;
@@ -32,6 +33,7 @@ public final class SaveGame {
                 NarrativeProgress.empty(),
                 WorldMemory.empty(),
                 NpcRosterProgress.empty(),
+                FactionProgress.empty(),
                 lastScreen,
                 createdAtEpochMillis,
                 updatedAtEpochMillis
@@ -55,6 +57,7 @@ public final class SaveGame {
                 NarrativeProgress.empty(),
                 WorldMemory.empty(),
                 NpcRosterProgress.empty(),
+                FactionProgress.empty(),
                 lastScreen,
                 createdAtEpochMillis,
                 updatedAtEpochMillis
@@ -79,6 +82,7 @@ public final class SaveGame {
                 narrativeProgress,
                 WorldMemory.empty(),
                 NpcRosterProgress.empty(),
+                FactionProgress.empty(),
                 lastScreen,
                 createdAtEpochMillis,
                 updatedAtEpochMillis
@@ -104,6 +108,7 @@ public final class SaveGame {
                 narrativeProgress,
                 worldMemory,
                 NpcRosterProgress.empty(),
+                FactionProgress.empty(),
                 lastScreen,
                 createdAtEpochMillis,
                 updatedAtEpochMillis
@@ -122,6 +127,34 @@ public final class SaveGame {
             long createdAtEpochMillis,
             long updatedAtEpochMillis
     ) {
+        this(
+                slotId,
+                character,
+                position,
+                explorationProgress,
+                narrativeProgress,
+                worldMemory,
+                npcRosterProgress,
+                FactionProgress.empty(),
+                lastScreen,
+                createdAtEpochMillis,
+                updatedAtEpochMillis
+        );
+    }
+
+    public SaveGame(
+            String slotId,
+            CharacterProfile character,
+            WorldPosition position,
+            ExplorationProgress explorationProgress,
+            NarrativeProgress narrativeProgress,
+            WorldMemory worldMemory,
+            NpcRosterProgress npcRosterProgress,
+            FactionProgress factionProgress,
+            String lastScreen,
+            long createdAtEpochMillis,
+            long updatedAtEpochMillis
+    ) {
         if (slotId == null || slotId.trim().isEmpty()) {
             throw new IllegalArgumentException("O slot do save é obrigatório.");
         }
@@ -132,6 +165,7 @@ public final class SaveGame {
         this.narrativeProgress = Objects.requireNonNull(narrativeProgress);
         this.worldMemory = Objects.requireNonNull(worldMemory);
         this.npcRosterProgress = Objects.requireNonNull(npcRosterProgress);
+        this.factionProgress = Objects.requireNonNull(factionProgress);
         this.lastScreen = lastScreen == null ? "game" : lastScreen;
         this.createdAtEpochMillis = createdAtEpochMillis;
         this.updatedAtEpochMillis = updatedAtEpochMillis;
@@ -145,7 +179,7 @@ public final class SaveGame {
     public SaveGame withPosition(WorldPosition newPosition) {
         return new SaveGame(
                 slotId, character, newPosition, explorationProgress, narrativeProgress, worldMemory,
-                npcRosterProgress, "game",
+                npcRosterProgress, factionProgress, "game",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
@@ -153,7 +187,7 @@ public final class SaveGame {
     public SaveGame withCharacter(CharacterProfile newCharacter) {
         return new SaveGame(
                 slotId, newCharacter, position, explorationProgress, narrativeProgress, worldMemory,
-                npcRosterProgress, lastScreen,
+                npcRosterProgress, factionProgress, lastScreen,
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
@@ -161,7 +195,7 @@ public final class SaveGame {
     public SaveGame withExplorationProgress(ExplorationProgress newProgress) {
         return new SaveGame(
                 slotId, character, position, newProgress, narrativeProgress, worldMemory,
-                npcRosterProgress, "exploration",
+                npcRosterProgress, factionProgress, "exploration",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
@@ -169,7 +203,7 @@ public final class SaveGame {
     public SaveGame withNarrativeProgress(NarrativeProgress newProgress) {
         return new SaveGame(
                 slotId, character, position, explorationProgress, newProgress, worldMemory,
-                npcRosterProgress, "narrative",
+                npcRosterProgress, factionProgress, "narrative",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
@@ -177,7 +211,7 @@ public final class SaveGame {
     public SaveGame withWorldMemory(WorldMemory newMemory) {
         return new SaveGame(
                 slotId, character, position, explorationProgress, narrativeProgress, newMemory,
-                npcRosterProgress, "world",
+                npcRosterProgress, factionProgress, "world",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
@@ -185,7 +219,15 @@ public final class SaveGame {
     public SaveGame withNpcRosterProgress(NpcRosterProgress newProgress) {
         return new SaveGame(
                 slotId, character, position, explorationProgress, narrativeProgress, worldMemory,
-                newProgress, "npcs",
+                newProgress, factionProgress, "npcs",
+                createdAtEpochMillis, System.currentTimeMillis()
+        );
+    }
+
+    public SaveGame withFactionProgress(FactionProgress newProgress) {
+        return new SaveGame(
+                slotId, character, position, explorationProgress, narrativeProgress, worldMemory,
+                npcRosterProgress, newProgress, "factions",
                 createdAtEpochMillis, System.currentTimeMillis()
         );
     }
@@ -197,6 +239,7 @@ public final class SaveGame {
     public NarrativeProgress getNarrativeProgress() { return narrativeProgress; }
     public WorldMemory getWorldMemory() { return worldMemory; }
     public NpcRosterProgress getNpcRosterProgress() { return npcRosterProgress; }
+    public FactionProgress getFactionProgress() { return factionProgress; }
     public String getLastScreen() { return lastScreen; }
     public long getCreatedAtEpochMillis() { return createdAtEpochMillis; }
     public long getUpdatedAtEpochMillis() { return updatedAtEpochMillis; }

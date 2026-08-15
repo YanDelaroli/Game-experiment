@@ -100,4 +100,28 @@ public class SaveGameTest {
         assertEquals(CompanionStatus.ACTIVE, updated.getNpcRosterProgress()
                 .requireRelationship("brann").getCompanionStatus());
     }
+
+    @Test
+    public void factionProgressSurvivesEveryOtherSaveUpdate() {
+        SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
+        FactionProgress factions = FactionProgress.restore(
+                java.util.Collections.singletonMap("league", 30),
+                java.util.Collections.singletonMap("mission", FactionMissionStatus.AVAILABLE),
+                java.util.Collections.singletonMap(
+                        "conflict",
+                        FactionConflictState.initial("conflict", FactionConflictStatus.OPEN_CONFLICT)
+                ),
+                java.util.Collections.emptyMap(),
+                java.util.Collections.singleton("endorsement"),
+                java.util.Collections.emptyList()
+        );
+
+        SaveGame updated = original.withFactionProgress(factions)
+                .withPosition(new WorldPosition(6, 4))
+                .withNpcRosterProgress(original.getNpcRosterProgress())
+                .withWorldMemory(original.getWorldMemory());
+
+        assertEquals(factions, updated.getFactionProgress());
+        assertEquals(FactionStanding.RESPECTED, updated.getFactionProgress().getStanding("league"));
+    }
 }

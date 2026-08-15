@@ -23,12 +23,18 @@ import com.yandelaroli.rpgsolo.core.combat.CombatScenarioFactory;
 import com.yandelaroli.rpgsolo.core.exploration.ExplorationEngine;
 import com.yandelaroli.rpgsolo.core.exploration.ExplorationWorldFactory;
 import com.yandelaroli.rpgsolo.core.exploration.TravelResult;
+import com.yandelaroli.rpgsolo.core.faction.FactionDemoFactory;
+import com.yandelaroli.rpgsolo.core.faction.FactionEngine;
+import com.yandelaroli.rpgsolo.core.faction.FactionResult;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
 import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
+import com.yandelaroli.rpgsolo.core.model.FactionConflictStatus;
+import com.yandelaroli.rpgsolo.core.model.FactionMissionStatus;
+import com.yandelaroli.rpgsolo.core.model.FactionProgress;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcObjectiveStatus;
 import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
@@ -59,6 +65,7 @@ import com.yandelaroli.rpgsolo.feature.character.CharacterCreationScreen;
 import com.yandelaroli.rpgsolo.feature.character.CharacterSheetScreen;
 import com.yandelaroli.rpgsolo.feature.combat.CombatScreen;
 import com.yandelaroli.rpgsolo.feature.exploration.ExplorationScreen;
+import com.yandelaroli.rpgsolo.feature.faction.FactionScreen;
 import com.yandelaroli.rpgsolo.feature.game.GameScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.narrative.NarrativeScreen;
@@ -77,7 +84,8 @@ import java.util.function.Supplier;
 
 public final class MainActivity extends Activity {
     private enum Screen {
-        MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE, WORLD_MEMORY, NPCS, CHECKS
+        MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE,
+        WORLD_MEMORY, NPCS, FACTIONS, CHECKS
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -133,6 +141,10 @@ public final class MainActivity extends Activity {
                                 + "\nCompanheiros: "
                                 + activeSave.getNpcRosterProgress().getActiveCompanionCount() + " no grupo • "
                                 + activeSave.getNpcRosterProgress().getHelpingCompanionCount() + " ajudando"
+                                + "\nFacções: " + activeSave.getFactionProgress().getKnownFactionCount()
+                                + " conhecidas • "
+                                + activeSave.getFactionProgress().getPoliticalConsequenceCount()
+                                + " consequência(s)"
                             : "";
                     displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
                         @Override public void onNewGame() { confirmNewGame(); }
@@ -253,6 +265,11 @@ public final class MainActivity extends Activity {
             @Override
             public void onOpenNpcs() {
                 showNpcs();
+            }
+
+            @Override
+            public void onOpenFactions() {
+                showFactions();
             }
 
             @Override
@@ -378,10 +395,30 @@ public final class MainActivity extends Activity {
         ));
     }
 
+    private void showFactions() {
+        if (activeSave == null) return;
+        currentScreen = Screen.FACTIONS;
+        navigationToken++;
+        displayScreen(FactionScreen.create(
+                this,
+                activeSave.getFactionProgress(),
+                new FactionScreen.Listener() {
+                    @Override
+                    public void onProgressChanged(FactionProgress progress) {
+                        activeSave = activeSave.withFactionProgress(progress);
+                        scheduleAutosave();
+                    }
+
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+                }
+        ));
+    }
+
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem, as posições, as descobertas, a narrativa, a memória do mundo e as relações com NPCs deste aparelho.")
+                .setMessage("Esta ação remove o personagem, as posições, as descobertas, a narrativa, a memória do mundo, as relações com NPCs e a política deste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -605,13 +642,46 @@ public final class MainActivity extends Activity {
                         : "A simulação de relações não alcançou todos os estados esperados."
         ));
 
+        FactionEngine factionEngine = FactionDemoFactory.createEngine(FactionProgress.empty());
+        List<FactionResult> factionResults = new ArrayList<>();
+        factionResults.add(factionEngine.resolveAction(FactionDemoFactory.SUPPORT_LEAGUE_ID));
+        factionResults.add(factionEngine.acceptMission(FactionDemoFactory.LEAGUE_MISSION_ID));
+        factionResults.add(factionEngine.completeMission(FactionDemoFactory.LEAGUE_MISSION_ID));
+        FactionProgress factionProgress = factionEngine.getProgress();
+        boolean factionPassed = factionResults.stream().allMatch(
+                    result -> result.isAccepted() && result.isChanged()
+                )
+                && factionProgress.getReputation(FactionDemoFactory.LEAGUE_ID) == 70
+                && factionProgress.getReputation(FactionDemoFactory.CONCORD_ID) == -35
+                && factionProgress.getReputation(FactionDemoFactory.CIRCLE_ID) == -35
+                && factionProgress.requireMissionStatus(FactionDemoFactory.LEAGUE_MISSION_ID)
+                    == FactionMissionStatus.COMPLETED
+                && factionProgress.requireMissionStatus(FactionDemoFactory.CONCORD_MISSION_ID)
+                    == FactionMissionStatus.EXCLUDED
+                && factionProgress.requireConflict(FactionDemoFactory.CONFLICT_ID).getStatus()
+                    == FactionConflictStatus.RESOLVED
+                && factionProgress.requireConflict(FactionDemoFactory.CONFLICT_ID)
+                    .getDominantFactionId().equals(FactionDemoFactory.LEAGUE_ID)
+                && factionProgress.findPoliticalConsequence(FactionDemoFactory.CONSEQUENCE_ID)
+                    .map(consequence -> consequence.getOutcomeId().equals("open-charter"))
+                    .orElse(false)
+                && factionProgress.getHistory().size() == 14;
+        results.add(new ModuleCheckScreen.Result(
+                "Facções e consequências políticas",
+                factionPassed,
+                factionPassed
+                        ? "Reputações independentes, exclusividade, conflito e governo final foram resolvidos."
+                        : "A simulação política não alcançou todos os estados esperados."
+        ));
+
         String testSlot = "module-self-check";
         long now = System.currentTimeMillis();
         SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now)
                 .withExplorationProgress(exploration.getProgress())
                 .withNarrativeProgress(narrative.getProgress())
                 .withWorldMemory(worldMemory)
-                .withNpcRosterProgress(npcProgress);
+                .withNpcRosterProgress(npcProgress)
+                .withFactionProgress(factionProgress);
         try {
             repository.save(testSave);
             Optional<SaveGame> restored = repository.findById(testSlot);
@@ -621,11 +691,12 @@ public final class MainActivity extends Activity {
                     && restored.get().getExplorationProgress().equals(exploration.getProgress())
                     && restored.get().getNarrativeProgress().equals(narrative.getProgress())
                     && restored.get().getWorldMemory().equals(worldMemory)
-                    && restored.get().getNpcRosterProgress().equals(npcProgress);
+                    && restored.get().getNpcRosterProgress().equals(npcProgress)
+                    && restored.get().getFactionProgress().equals(factionProgress);
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Personagem, exploração, narrativa, memória do mundo e relações com NPCs foram restaurados no banco local."
+                    roundTripPassed ? "Personagem, exploração, narrativa, memória, NPCs e política foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -637,7 +708,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória do mundo, NPCs, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -746,6 +817,7 @@ public final class MainActivity extends Activity {
             case NARRATIVE:
             case WORLD_MEMORY:
             case NPCS:
+            case FACTIONS:
                 showGame();
                 break;
             case GAME:
