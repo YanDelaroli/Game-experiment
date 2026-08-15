@@ -22,11 +22,19 @@ import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
+import com.yandelaroli.rpgsolo.core.rules.ActionCheckRequest;
+import com.yandelaroli.rpgsolo.core.rules.ActionCheckResult;
+import com.yandelaroli.rpgsolo.core.rules.ActionCondition;
+import com.yandelaroli.rpgsolo.core.rules.ActionOutcome;
+import com.yandelaroli.rpgsolo.core.rules.Difficulty;
+import com.yandelaroli.rpgsolo.core.rules.EquipmentQuality;
+import com.yandelaroli.rpgsolo.core.rules.RuleEngine;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 import com.yandelaroli.rpgsolo.feature.character.CharacterCreationScreen;
 import com.yandelaroli.rpgsolo.feature.character.CharacterSheetScreen;
 import com.yandelaroli.rpgsolo.feature.game.GameScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
+import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -38,7 +46,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class MainActivity extends Activity {
-    private enum Screen { MENU, CREATION, GAME, SHEET, CHECKS }
+    private enum Screen { MENU, CREATION, GAME, SHEET, RULES, CHECKS }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
@@ -170,6 +178,11 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onOpenRules() {
+                showRules();
+            }
+
+            @Override
             public void onSaveRequested() {
                 saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
             }
@@ -186,6 +199,16 @@ public final class MainActivity extends Activity {
         currentScreen = Screen.SHEET;
         navigationToken++;
         displayScreen(CharacterSheetScreen.create(this, activeSave.getCharacter(), new CharacterSheetScreen.Listener() {
+            @Override public void onBackToGame() { showGame(); }
+            @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+        }));
+    }
+
+    private void showRules() {
+        if (activeSave == null) return;
+        currentScreen = Screen.RULES;
+        navigationToken++;
+        displayScreen(new RulesScreen(this, activeSave.getCharacter()).create(new RulesScreen.Listener() {
             @Override public void onBackToGame() { showGame(); }
             @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
         }));
@@ -265,6 +288,24 @@ public final class MainActivity extends Activity {
                         : "O cálculo de nível ou recompensas não produziu o resultado esperado."
         ));
 
+        ActionCheckRequest rulesRequest = new ActionCheckRequest(
+                sample,
+                Skill.SURVIVAL,
+                Difficulty.LEGENDARY,
+                EquipmentQuality.SUPERIOR,
+                EnumSet.of(ActionCondition.WOUNDED)
+        );
+        ActionCheckResult rulesResult = new RuleEngine(sides -> 20).resolve(rulesRequest);
+        boolean rulesPassed = rulesResult.getOutcome() == ActionOutcome.CRITICAL_SUCCESS
+                && rulesResult.getNaturalRoll() == 20
+                && rulesResult.getModifiers().size() == 4;
+        results.add(new ModuleCheckScreen.Result(
+                "Regras e dados virtuais",
+                rulesPassed,
+                rulesPassed ? "Dificuldade, atributo, treino, equipamento, condição e crítico foram resolvidos corretamente."
+                        : "O teste determinístico do motor de regras divergiu do resultado esperado."
+        ));
+
         String testSlot = "module-one-self-check";
         long now = System.currentTimeMillis();
         SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now);
@@ -289,7 +330,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, autoverificação e cena Canvas estão registrados na navegação do aplicativo."
+                "Menu, criação, ficha, regras, autoverificação e cena Canvas estão registrados na navegação do aplicativo."
         ));
         return results;
     }
@@ -391,8 +432,11 @@ public final class MainActivity extends Activity {
             case CHECKS:
                 showMainMenu();
                 break;
-            case GAME:
             case SHEET:
+            case RULES:
+                showGame();
+                break;
+            case GAME:
                 saveNow(this::showMainMenu);
                 break;
             case MENU:
