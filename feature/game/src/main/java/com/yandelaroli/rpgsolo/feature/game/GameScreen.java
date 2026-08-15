@@ -23,6 +23,7 @@ public final class GameScreen {
         void onOpenNarrative();
         void onOpenWorldMemory();
         void onOpenNpcs();
+        void onOpenFactions();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -113,6 +114,10 @@ public final class GameScreen {
         Button npcButton = UiKit.primaryButton(context, "Conhecer NPCs e companheiros");
         npcButton.setOnClickListener(view -> listener.onOpenNpcs());
         root.addView(npcButton);
+
+        Button factionButton = UiKit.primaryButton(context, "Abrir facções e política");
+        factionButton.setOnClickListener(view -> listener.onOpenFactions());
+        root.addView(factionButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());

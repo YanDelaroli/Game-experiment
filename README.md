@@ -2,7 +2,7 @@
 
 Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 7 concluídos**. NPCs e companheiros estão funcionais com conteúdo de prova; a campanha original só será criada no Módulo 14.
+> Estado atual: **Módulos 1 a 8 concluídos**. Facções e consequências políticas estão funcionais com conteúdo de prova; a campanha original só será criada no Módulo 14.
 
 ## O que já funciona
 
@@ -38,7 +38,14 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - ajuda, permanência, abandono e traição determinados por limiares explícitos;
 - histórico imutável das relações e interações únicas protegidas contra repetição;
 - tela de elenco com perfil, objetivos, decisões disponíveis e consequências;
-- save `schemaVersion = 5`, compatível com os schemas 1, 2, 3 e 4;
+- três facções originais com ideologias, objetivos e reputações independentes;
+- cinco níveis de reputação, de hostil a aliada, limitados entre -100 e +100;
+- conflito político persistente com tensão, confronto aberto, trégua e resolução;
+- três missões de facção mutuamente exclusivas, liberadas por reputação;
+- três governos finais de prova com vencedor e consequência política persistente;
+- histórico auditável de reputações, missões, conflitos e desfechos;
+- tela própria para comparar facções, escolher aliança e concluir a disputa;
+- save `schemaVersion = 6`, compatível com os schemas 1, 2, 3, 4 e 5;
 - cena 2D em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -59,6 +66,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:narrative` | atos, cenas, condições, escolhas, missões, consequências e finais |
 | `:core:world` | transições, consultas, idempotência e coerência da memória do mundo |
 | `:core:npc` | personalidades, objetivos, aprovação e estados de companheiros |
+| `:core:faction` | reputações, conflitos, missões exclusivas e consequências políticas |
 | `:core:data` | serialização e persistência SQLite |
 | `:core:ui` | componentes visuais compartilhados e avatar 2D |
 | `:feature:menu` | menu principal |
@@ -70,6 +78,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:feature:narrative` | diálogos ramificados, testes sociais, missão e finais de prova |
 | `:feature:world` | laboratório, inspeção de fatos e histórico do mundo |
 | `:feature:npc` | elenco, perfis, decisões e histórico das relações |
+| `:feature:faction` | equilíbrio de poder, alianças, missões e histórico político |
 
 Mais detalhes estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). O escopo completo e a ordem dos próximos incrementos estão em [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -84,7 +93,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -105,8 +114,8 @@ Depois do build, a ausência da permissão de rede também pode ser conferida co
 ./scripts/verify-offline-apk.sh
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 7** no menu para testar personagem, progressão, regras, combate, exploração, narrativa, memória do mundo, relações com NPCs, SQLite e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 8** no menu para testar personagem, progressão, regras, combate, exploração, narrativa, memória do mundo, NPCs, facções, SQLite e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md) e [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md), [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md) e [docs/MODULE_08_ACCEPTANCE.md](docs/MODULE_08_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.

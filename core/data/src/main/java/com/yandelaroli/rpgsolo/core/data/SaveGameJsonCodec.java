@@ -11,6 +11,12 @@ import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
 import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
+import com.yandelaroli.rpgsolo.core.model.FactionConflictState;
+import com.yandelaroli.rpgsolo.core.model.FactionConflictStatus;
+import com.yandelaroli.rpgsolo.core.model.FactionEvent;
+import com.yandelaroli.rpgsolo.core.model.FactionEventType;
+import com.yandelaroli.rpgsolo.core.model.FactionMissionStatus;
+import com.yandelaroli.rpgsolo.core.model.FactionProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
 import com.yandelaroli.rpgsolo.core.model.ImportantDecision;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
@@ -21,6 +27,7 @@ import com.yandelaroli.rpgsolo.core.model.NpcRelationshipState;
 import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.Origin;
+import com.yandelaroli.rpgsolo.core.model.PoliticalConsequence;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
@@ -42,7 +49,7 @@ import java.util.Set;
 
 final class SaveGameJsonCodec {
     private static final Gson GSON = new Gson();
-    private static final int SCHEMA_VERSION = 5;
+    private static final int SCHEMA_VERSION = 6;
     private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
@@ -57,6 +64,7 @@ final class SaveGameJsonCodec {
         root.add("narrative", encodeNarrative(saveGame.getNarrativeProgress()));
         root.add("worldMemory", encodeWorldMemory(saveGame.getWorldMemory()));
         root.add("npcRoster", encodeNpcRoster(saveGame.getNpcRosterProgress()));
+        root.add("factions", encodeFactionProgress(saveGame.getFactionProgress()));
         root.add("character", encodeCharacter(saveGame.getCharacter()));
         return GSON.toJson(root);
     }
@@ -84,6 +92,9 @@ final class SaveGameJsonCodec {
             NpcRosterProgress npcRoster = version >= 5 && root.has("npcRoster")
                     ? decodeNpcRoster(required(root, "npcRoster").getAsJsonObject())
                     : NpcRosterProgress.empty();
+            FactionProgress factionProgress = version >= 6 && root.has("factions")
+                    ? decodeFactionProgress(required(root, "factions").getAsJsonObject())
+                    : FactionProgress.empty();
 
             return new SaveGame(
                     required(root, "slotId").getAsString(),
@@ -93,6 +104,7 @@ final class SaveGameJsonCodec {
                     narrative,
                     worldMemory,
                     npcRoster,
+                    factionProgress,
                     optionalString(root, "lastScreen", "game"),
                     required(root, "createdAt").getAsLong(),
                     required(root, "updatedAt").getAsLong()
@@ -441,6 +453,119 @@ final class SaveGameJsonCodec {
             ));
         }
         return NpcRosterProgress.restore(relationships, history);
+    }
+
+    private JsonObject encodeFactionProgress(FactionProgress progress) {
+        JsonObject json = new JsonObject();
+        JsonObject reputations = new JsonObject();
+        for (Map.Entry<String, Integer> entry : progress.getReputations().entrySet()) {
+            reputations.addProperty(entry.getKey(), entry.getValue());
+        }
+        json.add("reputations", reputations);
+
+        JsonObject missions = new JsonObject();
+        for (Map.Entry<String, FactionMissionStatus> entry : progress.getMissions().entrySet()) {
+            missions.addProperty(entry.getKey(), entry.getValue().name());
+        }
+        json.add("missions", missions);
+
+        JsonObject conflicts = new JsonObject();
+        for (Map.Entry<String, FactionConflictState> entry : progress.getConflicts().entrySet()) {
+            JsonObject conflict = new JsonObject();
+            conflict.addProperty("status", entry.getValue().getStatus().name());
+            conflict.addProperty("dominantFactionId", entry.getValue().getDominantFactionId());
+            conflicts.add(entry.getKey(), conflict);
+        }
+        json.add("conflicts", conflicts);
+
+        JsonObject consequences = new JsonObject();
+        for (Map.Entry<String, PoliticalConsequence> entry
+                : progress.getPoliticalConsequences().entrySet()) {
+            JsonObject consequence = new JsonObject();
+            consequence.addProperty("outcomeId", entry.getValue().getOutcomeId());
+            consequence.addProperty("summary", entry.getValue().getSummary());
+            consequences.add(entry.getKey(), consequence);
+        }
+        json.add("politicalConsequences", consequences);
+        json.add("resolvedActions", encodeStrings(progress.getResolvedActionIds()));
+
+        JsonArray history = new JsonArray();
+        for (FactionEvent event : progress.getHistory()) {
+            JsonObject eventJson = new JsonObject();
+            eventJson.addProperty("sequence", event.getSequence());
+            eventJson.addProperty("type", event.getType().name());
+            eventJson.addProperty("subjectId", event.getSubjectId());
+            eventJson.addProperty("sourceId", event.getSourceId());
+            eventJson.addProperty("previousValue", event.getPreviousValue());
+            eventJson.addProperty("newValue", event.getNewValue());
+            eventJson.addProperty("summary", event.getSummary());
+            history.add(eventJson);
+        }
+        json.add("history", history);
+        return json;
+    }
+
+    private FactionProgress decodeFactionProgress(JsonObject json) {
+        LinkedHashMap<String, Integer> reputations = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry
+                : required(json, "reputations").getAsJsonObject().entrySet()) {
+            reputations.put(entry.getKey(), entry.getValue().getAsInt());
+        }
+
+        LinkedHashMap<String, FactionMissionStatus> missions = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry
+                : required(json, "missions").getAsJsonObject().entrySet()) {
+            missions.put(entry.getKey(), FactionMissionStatus.valueOf(entry.getValue().getAsString()));
+        }
+
+        LinkedHashMap<String, FactionConflictState> conflicts = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry
+                : required(json, "conflicts").getAsJsonObject().entrySet()) {
+            JsonObject conflict = entry.getValue().getAsJsonObject();
+            conflicts.put(
+                    entry.getKey(),
+                    FactionConflictState.restore(
+                            entry.getKey(),
+                            FactionConflictStatus.valueOf(required(conflict, "status").getAsString()),
+                            optionalString(conflict, "dominantFactionId", "")
+                    )
+            );
+        }
+
+        LinkedHashMap<String, PoliticalConsequence> consequences = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry
+                : required(json, "politicalConsequences").getAsJsonObject().entrySet()) {
+            JsonObject consequence = entry.getValue().getAsJsonObject();
+            consequences.put(
+                    entry.getKey(),
+                    new PoliticalConsequence(
+                            required(consequence, "outcomeId").getAsString(),
+                            required(consequence, "summary").getAsString()
+                    )
+            );
+        }
+
+        ArrayList<FactionEvent> history = new ArrayList<>();
+        for (JsonElement element : required(json, "history").getAsJsonArray()) {
+            JsonObject event = element.getAsJsonObject();
+            history.add(new FactionEvent(
+                    required(event, "sequence").getAsInt(),
+                    FactionEventType.valueOf(required(event, "type").getAsString()),
+                    required(event, "subjectId").getAsString(),
+                    required(event, "sourceId").getAsString(),
+                    optionalString(event, "previousValue", ""),
+                    required(event, "newValue").getAsString(),
+                    required(event, "summary").getAsString()
+            ));
+        }
+        return FactionProgress.restore(
+                reputations,
+                missions,
+                conflicts,
+                consequences,
+                decodeStrings(required(json, "resolvedActions").getAsJsonArray()),
+                history
+        );
     }
 
     private JsonArray encodeStrings(Set<String> values) {

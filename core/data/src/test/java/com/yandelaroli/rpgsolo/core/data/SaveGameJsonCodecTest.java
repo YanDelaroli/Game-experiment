@@ -12,6 +12,12 @@ import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
 import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
+import com.yandelaroli.rpgsolo.core.model.FactionConflictState;
+import com.yandelaroli.rpgsolo.core.model.FactionConflictStatus;
+import com.yandelaroli.rpgsolo.core.model.FactionEvent;
+import com.yandelaroli.rpgsolo.core.model.FactionEventType;
+import com.yandelaroli.rpgsolo.core.model.FactionMissionStatus;
+import com.yandelaroli.rpgsolo.core.model.FactionProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
 import com.yandelaroli.rpgsolo.core.model.ImportantDecision;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
@@ -22,6 +28,7 @@ import com.yandelaroli.rpgsolo.core.model.NpcRelationshipState;
 import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.Origin;
+import com.yandelaroli.rpgsolo.core.model.PoliticalConsequence;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
@@ -98,6 +105,7 @@ public class SaveGameJsonCodecTest {
         assertFalse(migrated.getNarrativeProgress().isStarted());
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
+        assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
     }
 
     @Test
@@ -120,6 +128,7 @@ public class SaveGameJsonCodecTest {
         assertFalse(migrated.getNarrativeProgress().isStarted());
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
+        assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
     }
 
     @Test
@@ -129,6 +138,7 @@ public class SaveGameJsonCodecTest {
         legacy.addProperty("schemaVersion", 3);
         legacy.remove("worldMemory");
         legacy.remove("npcRoster");
+        legacy.remove("factions");
 
         SaveGame migrated = codec.decode(legacy.toString());
 
@@ -137,6 +147,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
         assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
+        assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
     }
 
     @Test
@@ -145,6 +156,7 @@ public class SaveGameJsonCodecTest {
         JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
         legacy.addProperty("schemaVersion", 4);
         legacy.remove("npcRoster");
+        legacy.remove("factions");
 
         SaveGame migrated = codec.decode(legacy.toString());
 
@@ -153,6 +165,24 @@ public class SaveGameJsonCodecTest {
         assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
         assertEquals(current.getWorldMemory(), migrated.getWorldMemory());
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
+        assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
+    }
+
+    @Test
+    public void migratesSchemaFiveWithoutLosingNpcRelationships() {
+        SaveGame current = saveWithAllProgress();
+        JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
+        legacy.addProperty("schemaVersion", 5);
+        legacy.remove("factions");
+
+        SaveGame migrated = codec.decode(legacy.toString());
+
+        assertEquals(current.getCharacter().getName(), migrated.getCharacter().getName());
+        assertEquals(current.getExplorationProgress(), migrated.getExplorationProgress());
+        assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
+        assertEquals(current.getWorldMemory(), migrated.getWorldMemory());
+        assertEquals(current.getNpcRosterProgress(), migrated.getNpcRosterProgress());
+        assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
     }
 
     @Test
@@ -165,7 +195,7 @@ public class SaveGameJsonCodecTest {
         String payload = codec.encode(original);
         SaveGame restored = codec.decode(payload);
 
-        assertEquals(5, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
+        assertEquals(6, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
         assertEquals(original.getSlotId(), restored.getSlotId());
         assertEquals(original.getCharacter().getName(), restored.getCharacter().getName());
         assertEquals(original.getPosition(), restored.getPosition());
@@ -173,6 +203,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(original.getNarrativeProgress(), restored.getNarrativeProgress());
         assertEquals(original.getWorldMemory(), restored.getWorldMemory());
         assertEquals(original.getNpcRosterProgress(), restored.getNpcRosterProgress());
+        assertEquals(original.getFactionProgress(), restored.getFactionProgress());
         assertEquals("exploration", restored.getLastScreen());
         assertEquals(1_000L, restored.getCreatedAtEpochMillis());
         assertEquals(2_000L, restored.getUpdatedAtEpochMillis());
@@ -242,6 +273,7 @@ public class SaveGameJsonCodecTest {
                 narrativeProgress(),
                 worldMemory(),
                 npcRosterProgress(),
+                factionProgress(),
                 "exploration",
                 1_000L,
                 2_000L
@@ -327,6 +359,55 @@ public class SaveGameJsonCodecTest {
                                 CompanionStatus.ACTIVE,
                                 CompanionStatus.HELPING,
                                 "Brann decidiu ajudar ativamente."
+                        )
+                )
+        );
+    }
+
+    private FactionProgress factionProgress() {
+        LinkedHashMap<String, Integer> reputations = new LinkedHashMap<>();
+        reputations.put("free-route-league", 70);
+        reputations.put("lantern-concord", -35);
+        LinkedHashMap<String, FactionMissionStatus> missions = new LinkedHashMap<>();
+        missions.put("mission-open-charter", FactionMissionStatus.COMPLETED);
+        LinkedHashMap<String, FactionConflictState> conflicts = new LinkedHashMap<>();
+        conflicts.put(
+                "frontier-charter",
+                FactionConflictState.restore(
+                        "frontier-charter",
+                        FactionConflictStatus.RESOLVED,
+                        "free-route-league"
+                )
+        );
+        LinkedHashMap<String, PoliticalConsequence> consequences = new LinkedHashMap<>();
+        consequences.put(
+                "frontier-government",
+                new PoliticalConsequence("open-charter", "Os mapas e conselhos ficaram livres.")
+        );
+        return FactionProgress.restore(
+                reputations,
+                missions,
+                conflicts,
+                consequences,
+                new LinkedHashSet<>(Collections.singletonList("endorse-free-route-league")),
+                Arrays.asList(
+                        new FactionEvent(
+                                1,
+                                FactionEventType.REPUTATION_CHANGED,
+                                "free-route-league",
+                                "endorse-free-route-league",
+                                "0",
+                                "30",
+                                "A Liga recebeu apoio."
+                        ),
+                        new FactionEvent(
+                                2,
+                                FactionEventType.POLITICAL_OUTCOME,
+                                "frontier-government",
+                                "complete-mission-open-charter",
+                                "",
+                                "open-charter",
+                                "Os mapas e conselhos ficaram livres."
                         )
                 )
         );
