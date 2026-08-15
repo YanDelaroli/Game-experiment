@@ -19,6 +19,7 @@ public final class GameScreen {
         void onOpenCharacterSheet();
         void onOpenRules();
         void onOpenCombat();
+        void onOpenExploration();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -91,10 +92,14 @@ public final class GameScreen {
         root.addView(controls);
 
         LinearLayout noteCard = UiKit.card(context);
-        noteCard.addView(UiKit.body(context, "Esta cena valida a renderização 2D, o movimento em grade e a persistência da posição. Exploração, colisões e mapas chegam no módulo próprio."));
+        noteCard.addView(UiKit.body(context, "Este acampamento preserva a cena 2D dos primeiros módulos. O mapa regional, os locais e os eventos de viagem agora ficam na tela de exploração."));
         root.addView(noteCard);
 
-        Button combatButton = UiKit.primaryButton(context, "Entrar na arena de combate");
+        Button explorationButton = UiKit.primaryButton(context, "Explorar o mapa da Fronteira");
+        explorationButton.setOnClickListener(view -> listener.onOpenExploration());
+        root.addView(explorationButton);
+
+        Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());
         root.addView(combatButton);
 

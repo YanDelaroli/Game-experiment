@@ -1,14 +1,14 @@
 # Roadmap modular
 
-A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os três primeiros estão implementados.
+A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os quatro primeiros estão implementados.
 
 | Módulo | Estado | Entrega testável |
 |---:|---|---|
 | 1 | Concluído | Base Android, personagem, navegação, cena 2D e save local |
 | 2 | Concluído | Dados virtuais, dificuldades, críticos e modificadores |
 | 3 | Concluído | Combate 2D por turnos, movimento, ataques, estados e IA básica |
-| 4 | Próximo | Exploração, regiões, cidades, masmorras, ruínas e viagens |
-| 5 | Pendente | Motor narrativo, diálogos ramificados, consequências e finais |
+| 4 | Concluído | Exploração, regiões, cidades, masmorras, ruínas e viagens |
+| 5 | Próximo | Motor narrativo, diálogos ramificados, consequências e finais |
 | 6 | Pendente | Memória persistente de decisões e estado do mundo |
 | 7 | Pendente | NPCs, companheiros, objetivos, aprovação, abandono e traição |
 | 8 | Pendente | Facções, reputação, conflitos e consequências políticas |
@@ -32,4 +32,4 @@ Cada módulo deverá incluir:
 5. roteiro manual para interação, áudio ou renderização;
 6. compatibilidade com saves anteriores e funcionamento sem internet.
 
-O Módulo 4 deverá manter mapa, lugares, viagem e eventos em um domínio próprio. Primeiro será criada uma exploração mínima e testável, sem antecipar a campanha, as facções ou a geração procedural dos módulos posteriores.
+O Módulo 5 deverá criar um motor narrativo genérico antes de escrever a campanha: atos, missões com soluções alternativas, condições, diálogos ramificados e finais demonstráveis com conteúdo de teste.

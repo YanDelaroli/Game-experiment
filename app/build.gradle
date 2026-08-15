@@ -10,8 +10,8 @@ android {
         applicationId 'com.yandelaroli.rpgsolo'
         minSdk 26
         targetSdk 36
-        versionCode 3
-        versionName '0.3.0-module-3'
+        versionCode 4
+        versionName '0.4.0-module-4'
     }
 
     buildTypes {
@@ -31,6 +31,7 @@ dependencies {
     implementation project(':core:model')
     implementation project(':core:rules')
     implementation project(':core:combat')
+    implementation project(':core:exploration')
     implementation project(':core:data')
     implementation project(':core:ui')
     implementation project(':feature:menu')
@@ -38,4 +39,5 @@ dependencies {
     implementation project(':feature:game')
     implementation project(':feature:rules')
     implementation project(':feature:combat')
+    implementation project(':feature:exploration')
 }

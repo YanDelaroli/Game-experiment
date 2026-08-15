@@ -29,7 +29,7 @@ Alvos disponíveis: 6, 9, 12, 15, 18 e 22. Os nomes e textos são originais dest
 ## Verificações automatizadas
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:combat:test :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :app:lintDebug :app:assembleDebug
 ./scripts/verify-offline-apk.sh
 ```
 
@@ -54,7 +54,7 @@ Os 14 testes do núcleo cobrem:
 - [ ] Combinar condições positivas e negativas e conferir a soma.
 - [ ] Rolar várias ações e conferir dado, modificadores, total e margem.
 - [ ] Usar cada dado do rolador livre e confirmar que o valor respeita seus lados.
-- [ ] Executar **Verificar os Módulos 1, 2 e 3** no menu.
+- [ ] Executar **Verificar os Módulos 1, 2, 3 e 4** no menu.
 - [ ] Repetir em modo avião e confirmar que nenhuma função é perdida.
 
 ## Fora de escopo

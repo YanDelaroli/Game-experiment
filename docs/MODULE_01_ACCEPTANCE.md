@@ -15,7 +15,7 @@
 Comando de referência:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:combat:test :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:combat:test :core:exploration:test :app:lintDebug :app:assembleDebug
 ./scripts/verify-offline-apk.sh
 ```
 
@@ -38,7 +38,7 @@ O menu do app contém uma autoverificação adicional que executa um ciclo real 
 - [ ] Fechar o processo do app, abrir novamente e tocar em **Continuar**.
 - [ ] Confirmar a mesma ficha e a mesma posição.
 - [ ] Girar ou redimensionar a tela e confirmar que os controles permanecem utilizáveis.
-- [ ] Executar **Verificar os Módulos 1, 2 e 3** e obter todas as verificações aprovadas.
+- [ ] Executar **Verificar os Módulos 1, 2, 3 e 4** e obter todas as verificações aprovadas.
 - [ ] Excluir o save e confirmar que **Continuar** fica indisponível.
 
 Os itens manuais permanecem como checklist de dispositivo; não são substituídos pelo build da CI.

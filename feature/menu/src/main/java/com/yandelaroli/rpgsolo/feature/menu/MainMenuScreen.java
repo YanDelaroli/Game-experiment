@@ -31,7 +31,7 @@ public final class MainMenuScreen {
         emblem.setTextColor(UiKit.COLOR_PRIMARY);
         root.addView(emblem);
         root.addView(UiKit.title(context, "RPG SOLO OFFLINE"));
-        root.addView(UiKit.subtitle(context, "Protótipo modular • Entrega 3"));
+        root.addView(UiKit.subtitle(context, "Protótipo modular • Entrega 4"));
 
         LinearLayout statusCard = UiKit.card(context);
         statusCard.addView(UiKit.sectionTitle(context, hasSave ? "Jornada encontrada" : "Nenhuma jornada iniciada"));
@@ -50,7 +50,7 @@ public final class MainMenuScreen {
         newGameButton.setOnClickListener(view -> listener.onNewGame());
         root.addView(newGameButton);
 
-        Button checkButton = UiKit.secondaryButton(context, "Verificar os Módulos 1, 2 e 3");
+        Button checkButton = UiKit.secondaryButton(context, "Verificar os Módulos 1, 2, 3 e 4");
         checkButton.setOnClickListener(view -> listener.onRunModuleChecks());
         root.addView(checkButton);
 

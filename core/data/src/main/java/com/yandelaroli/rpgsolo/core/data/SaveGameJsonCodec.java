@@ -3,6 +3,7 @@ package com.yandelaroli.rpgsolo.core.data;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
@@ -16,9 +17,12 @@ import org.json.JSONObject;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 final class SaveGameJsonCodec {
-    private static final int SCHEMA_VERSION = 1;
+    private static final int SCHEMA_VERSION = 2;
+    private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
         try {
@@ -29,6 +33,7 @@ final class SaveGameJsonCodec {
             root.put("createdAt", saveGame.getCreatedAtEpochMillis());
             root.put("updatedAt", saveGame.getUpdatedAtEpochMillis());
             root.put("position", encodePosition(saveGame.getPosition()));
+            root.put("exploration", encodeExploration(saveGame.getExplorationProgress()));
             root.put("character", encodeCharacter(saveGame.getCharacter()));
             return root.toString();
         } catch (JSONException error) {
@@ -40,18 +45,22 @@ final class SaveGameJsonCodec {
         try {
             JSONObject root = new JSONObject(payload);
             int version = root.getInt("schemaVersion");
-            if (version != SCHEMA_VERSION) {
+            if (version < OLDEST_SUPPORTED_SCHEMA_VERSION || version > SCHEMA_VERSION) {
                 throw new SaveStorageException("Versão de save ainda não suportada: " + version);
             }
 
             JSONObject positionJson = root.getJSONObject("position");
             WorldPosition position = new WorldPosition(positionJson.getInt("x"), positionJson.getInt("y"));
             CharacterProfile character = decodeCharacter(root.getJSONObject("character"));
+            ExplorationProgress exploration = version >= 2 && root.has("exploration")
+                    ? decodeExploration(root.getJSONObject("exploration"))
+                    : ExplorationProgress.initial(position);
 
             return new SaveGame(
                     root.getString("slotId"),
                     character,
                     position,
+                    exploration,
                     root.optString("lastScreen", "game"),
                     root.getLong("createdAt"),
                     root.getLong("updatedAt")
@@ -141,5 +150,39 @@ final class SaveGameJsonCodec {
         json.put("x", position.getX());
         json.put("y", position.getY());
         return json;
+    }
+
+    private JSONObject encodeExploration(ExplorationProgress progress) throws JSONException {
+        JSONObject json = new JSONObject();
+        json.put("currentPosition", encodePosition(progress.getCurrentPosition()));
+        json.put("visitedCells", encodeStrings(progress.getVisitedCellKeys()));
+        json.put("discoveredLocations", encodeStrings(progress.getDiscoveredLocationIds()));
+        json.put("traveledHours", progress.getTraveledHours());
+        json.put("eventCount", progress.getEventCount());
+        return json;
+    }
+
+    private ExplorationProgress decodeExploration(JSONObject json) throws JSONException {
+        JSONObject positionJson = json.getJSONObject("currentPosition");
+        WorldPosition position = new WorldPosition(positionJson.getInt("x"), positionJson.getInt("y"));
+        return ExplorationProgress.restore(
+                position,
+                decodeStrings(json.getJSONArray("visitedCells")),
+                decodeStrings(json.getJSONArray("discoveredLocations")),
+                json.optInt("traveledHours", 0),
+                json.optInt("eventCount", 0)
+        );
+    }
+
+    private JSONArray encodeStrings(Set<String> values) {
+        JSONArray json = new JSONArray();
+        for (String value : values) json.put(value);
+        return json;
+    }
+
+    private Set<String> decodeStrings(JSONArray json) throws JSONException {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (int index = 0; index < json.length(); index++) values.add(json.getString(index));
+        return values;
     }
 }
