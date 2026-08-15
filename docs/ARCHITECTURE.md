@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 5
+# Arquitetura dos Módulos 1 a 6
 
 ## Princípios
 
@@ -8,6 +8,7 @@
 - **Combate isolado:** `:core:combat` é Java puro, reutiliza a resolução de d20 e não depende de Android nem da interface.
 - **Exploração isolada:** `:core:exploration` é Java puro; mapa, viagem e eventos não dependem de Android nem de conteúdo narrativo.
 - **Narrativa orientada a dados:** `:core:narrative` é Java puro; histórias são grafos validados de cenas, escolhas, condições, efeitos e finais.
+- **Memória auditável:** `:core:world` é Java puro; fatos atuais derivam de transições tipadas e mantêm um histórico sequencial.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -24,12 +25,14 @@ flowchart TD
     combatFeature[":feature:combat"]
     explorationFeature[":feature:exploration"]
     narrativeFeature[":feature:narrative"]
+    worldFeature[":feature:world"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
     combat[":core:combat"]
     exploration[":core:exploration"]
     narrative[":core:narrative"]
+    world[":core:world"]
     model[":core:model"]
 
     app --> menu
@@ -39,6 +42,7 @@ flowchart TD
     app --> combatFeature
     app --> explorationFeature
     app --> narrativeFeature
+    app --> worldFeature
     app --> data
     app --> rules
     menu --> ui
@@ -60,6 +64,9 @@ flowchart TD
     narrativeFeature --> ui
     narrative --> rules
     narrative --> model
+    worldFeature --> world
+    worldFeature --> ui
+    world --> model
     rules --> model
     ui --> model
     data --> model
@@ -110,16 +117,27 @@ Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mec
 
 `NarrativeDemoFactory` fornece dois atos curtos para provar o sistema. Esse conteúdo não define o mundo nem a campanha que serão escritos no Módulo 14.
 
+## Fluxo da memória do mundo
+
+1. `WorldMemoryScreen` envia um acontecimento tipado ao `WorldMemoryEngine`.
+2. O motor consulta o fato atual e decide se a transição altera o mundo, é uma repetição idempotente ou contradiz um fato terminal.
+3. Uma alteração válida cria um novo `WorldMemoryEvent` com sequência, alvo, estado anterior, estado novo, origem e resumo.
+4. `WorldMemory` devolve uma nova fotografia imutável com mapas e conjuntos consultáveis para NPCs, cidades, missões, facções, traições, itens e decisões.
+5. `MainActivity` anexa essa fotografia ao `SaveGame` e agenda o mesmo autosave SQLite usado pelos demais sistemas.
+6. A tela apresenta os fatos atuais e o histórico em ordem reversa sem implementar ainda comportamento de NPC, reputação ou inventário.
+
+Fatos repetidos não duplicam o histórico. NPC morto, cidade destruída, missão resolvida e decisão importante não podem ser revertidos sem uma regra futura explícita, evitando saves internamente contraditórios.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal, a posição da cena, a exploração inicial e uma narrativa ainda não iniciada.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena, a exploração inicial, uma narrativa ainda não iniciada e uma memória de mundo vazia.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
 4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 3`. O leitor continua aceitando os schemas 1 e 2: cria progresso de exploração quando necessário e inicia a narrativa vazia, sem apagar personagem, posição ou descobertas. O schema 3 grava história, cena, marcas, decisões, estados das missões e final. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
+O JSON possui `schemaVersion = 4`. O leitor continua aceitando os schemas 1, 2 e 3: cria progresso de exploração, narrativa ou memória vazia quando o campo ainda não existia, sem apagar dados anteriores. O schema 4 grava os fatos atuais e o histórico completo do mundo. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem. O combate permanece uma arena de treinamento independente. A missão narrativa demonstra estados e desfechos, mas ainda não altera NPCs, cidades, facções, itens ou política global; essa memória do mundo pertence ao Módulo 6.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem. O combate permanece uma arena de treinamento independente. A memória do mundo registra consequências de prova, mas ainda não implementa personalidade e objetivos de NPCs, aprovação de companheiros, reputação numérica, inventário ou política. Esses comportamentos pertencem aos módulos 7, 8 e 9.

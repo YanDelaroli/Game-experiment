@@ -26,12 +26,15 @@ import com.yandelaroli.rpgsolo.core.exploration.TravelResult;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.model.CityStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
+import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
+import com.yandelaroli.rpgsolo.core.model.WorldMemory;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckRequest;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckResult;
 import com.yandelaroli.rpgsolo.core.rules.ActionCondition;
@@ -43,6 +46,9 @@ import com.yandelaroli.rpgsolo.core.narrative.NarrativeDemoFactory;
 import com.yandelaroli.rpgsolo.core.narrative.NarrativeEngine;
 import com.yandelaroli.rpgsolo.core.narrative.NarrativeResult;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
+import com.yandelaroli.rpgsolo.core.world.WorldMemoryDemoFactory;
+import com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine;
+import com.yandelaroli.rpgsolo.core.world.WorldMemoryUpdate;
 import com.yandelaroli.rpgsolo.feature.character.CharacterCreationScreen;
 import com.yandelaroli.rpgsolo.feature.character.CharacterSheetScreen;
 import com.yandelaroli.rpgsolo.feature.combat.CombatScreen;
@@ -51,6 +57,7 @@ import com.yandelaroli.rpgsolo.feature.game.GameScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.narrative.NarrativeScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
+import com.yandelaroli.rpgsolo.feature.world.WorldMemoryScreen;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -62,7 +69,9 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class MainActivity extends Activity {
-    private enum Screen { MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE, CHECKS }
+    private enum Screen {
+        MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE, WORLD_MEMORY, CHECKS
+    }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
@@ -112,6 +121,8 @@ public final class MainActivity extends Activity {
                                             ? "final " + activeSave.getNarrativeProgress().getEndingId()
                                             : activeSave.getNarrativeProgress().getDecisionIds().size() + " decisões")
                                     : "\nNarrativa: não iniciada")
+                                + "\nMemória do mundo: " + activeSave.getWorldMemory().getFactCount()
+                                + " fatos • " + activeSave.getWorldMemory().getHistory().size() + " eventos"
                             : "";
                     displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
                         @Override public void onNewGame() { confirmNewGame(); }
@@ -225,6 +236,11 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onOpenWorldMemory() {
+                showWorldMemory();
+            }
+
+            @Override
             public void onSaveRequested() {
                 saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
             }
@@ -307,10 +323,30 @@ public final class MainActivity extends Activity {
         ));
     }
 
+    private void showWorldMemory() {
+        if (activeSave == null) return;
+        currentScreen = Screen.WORLD_MEMORY;
+        navigationToken++;
+        displayScreen(WorldMemoryScreen.create(
+                this,
+                activeSave.getWorldMemory(),
+                new WorldMemoryScreen.Listener() {
+                    @Override
+                    public void onMemoryChanged(WorldMemory memory) {
+                        activeSave = activeSave.withWorldMemory(memory);
+                        scheduleAutosave();
+                    }
+
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+                }
+        ));
+    }
+
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem, as posições, as descobertas e o progresso narrativo deste aparelho.")
+                .setMessage("Esta ação remove o personagem, as posições, as descobertas, a narrativa e a memória do mundo deste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -465,11 +501,37 @@ public final class MainActivity extends Activity {
                         : "O ensaio determinístico não alcançou o desfecho narrativo esperado."
         ));
 
+        WorldMemoryEngine worldMemoryEngine = new WorldMemoryEngine(WorldMemory.empty());
+        List<WorldMemoryUpdate> memoryUpdates = WorldMemoryDemoFactory.populate(worldMemoryEngine);
+        WorldMemory worldMemory = worldMemoryEngine.getMemory();
+        boolean worldMemoryPassed = memoryUpdates.stream().allMatch(WorldMemoryUpdate::isChanged)
+                && worldMemory.findNpcStatus(WorldMemoryDemoFactory.ALIVE_NPC_ID).orElse(null) == NpcStatus.ALIVE
+                && worldMemory.findNpcStatus(WorldMemoryDemoFactory.DEAD_NPC_ID).orElse(null) == NpcStatus.DEAD
+                && worldMemory.findCityStatus(WorldMemoryDemoFactory.SAVED_CITY_ID).orElse(null) == CityStatus.SAVED
+                && worldMemory.findCityStatus(WorldMemoryDemoFactory.DESTROYED_CITY_ID).orElse(null)
+                    == CityStatus.DESTROYED
+                && worldMemory.getQuestProgress(WorldMemoryDemoFactory.QUEST_ID).getStatus()
+                    == QuestStatus.COMPLETED
+                && worldMemory.isFactionEnemy(WorldMemoryDemoFactory.ENEMY_FACTION_ID)
+                && worldMemory.hasBetrayedCharacter(WorldMemoryDemoFactory.BETRAYED_CHARACTER_ID)
+                && worldMemory.hasFoundItem(WorldMemoryDemoFactory.FOUND_ITEM_ID)
+                && worldMemory.findImportantDecision(WorldMemoryDemoFactory.DECISION_ID).isPresent()
+                && worldMemory.getFactCount() == 9
+                && worldMemory.getHistory().size() == 9;
+        results.add(new ModuleCheckScreen.Result(
+                "Memória persistente do mundo",
+                worldMemoryPassed,
+                worldMemoryPassed
+                        ? "NPCs, cidades, missão, facção, traição, item, decisão e histórico foram registrados."
+                        : "A memória determinística não registrou todas as categorias esperadas."
+        ));
+
         String testSlot = "module-self-check";
         long now = System.currentTimeMillis();
         SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now)
                 .withExplorationProgress(exploration.getProgress())
-                .withNarrativeProgress(narrative.getProgress());
+                .withNarrativeProgress(narrative.getProgress())
+                .withWorldMemory(worldMemory);
         try {
             repository.save(testSave);
             Optional<SaveGame> restored = repository.findById(testSlot);
@@ -477,11 +539,12 @@ public final class MainActivity extends Activity {
                     && restored.get().getCharacter().getName().equals(sample.getName())
                     && restored.get().getPosition().equals(new WorldPosition(7, 2))
                     && restored.get().getExplorationProgress().equals(exploration.getProgress())
-                    && restored.get().getNarrativeProgress().equals(narrative.getProgress());
+                    && restored.get().getNarrativeProgress().equals(narrative.getProgress())
+                    && restored.get().getWorldMemory().equals(worldMemory);
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Personagem, exploração e progresso narrativo foram restaurados no banco local."
+                    roundTripPassed ? "Personagem, exploração, narrativa e memória do mundo foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -493,7 +556,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, narrativa, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória do mundo, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -600,6 +663,7 @@ public final class MainActivity extends Activity {
             case COMBAT:
             case EXPLORATION:
             case NARRATIVE:
+            case WORLD_MEMORY:
                 showGame();
                 break;
             case GAME:

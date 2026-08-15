@@ -8,9 +8,12 @@ import com.google.gson.JsonParser;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.model.CityStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
+import com.yandelaroli.rpgsolo.core.model.ImportantDecision;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
+import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
@@ -18,6 +21,9 @@ import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.Talent;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
+import com.yandelaroli.rpgsolo.core.model.WorldMemory;
+import com.yandelaroli.rpgsolo.core.model.WorldMemoryEvent;
+import com.yandelaroli.rpgsolo.core.model.WorldMemoryEventType;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -30,7 +36,7 @@ import java.util.Set;
 
 final class SaveGameJsonCodec {
     private static final Gson GSON = new Gson();
-    private static final int SCHEMA_VERSION = 3;
+    private static final int SCHEMA_VERSION = 4;
     private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
@@ -43,6 +49,7 @@ final class SaveGameJsonCodec {
         root.add("position", encodePosition(saveGame.getPosition()));
         root.add("exploration", encodeExploration(saveGame.getExplorationProgress()));
         root.add("narrative", encodeNarrative(saveGame.getNarrativeProgress()));
+        root.add("worldMemory", encodeWorldMemory(saveGame.getWorldMemory()));
         root.add("character", encodeCharacter(saveGame.getCharacter()));
         return GSON.toJson(root);
     }
@@ -64,6 +71,9 @@ final class SaveGameJsonCodec {
             NarrativeProgress narrative = version >= 3 && root.has("narrative")
                     ? decodeNarrative(required(root, "narrative").getAsJsonObject())
                     : NarrativeProgress.empty();
+            WorldMemory worldMemory = version >= 4 && root.has("worldMemory")
+                    ? decodeWorldMemory(required(root, "worldMemory").getAsJsonObject())
+                    : WorldMemory.empty();
 
             return new SaveGame(
                     required(root, "slotId").getAsString(),
@@ -71,6 +81,7 @@ final class SaveGameJsonCodec {
                     position,
                     exploration,
                     narrative,
+                    worldMemory,
                     optionalString(root, "lastScreen", "game"),
                     required(root, "createdAt").getAsLong(),
                     required(root, "updatedAt").getAsLong()
@@ -226,6 +237,119 @@ final class SaveGameJsonCodec {
                 decodeStringList(required(json, "decisions").getAsJsonArray()),
                 quests,
                 optionalString(json, "endingId", "")
+        );
+    }
+
+    private JsonObject encodeWorldMemory(WorldMemory memory) {
+        JsonObject json = new JsonObject();
+        JsonObject npcs = new JsonObject();
+        for (Map.Entry<String, NpcStatus> entry : memory.getNpcStatuses().entrySet()) {
+            npcs.addProperty(entry.getKey(), entry.getValue().name());
+        }
+        json.add("npcs", npcs);
+
+        JsonObject cities = new JsonObject();
+        for (Map.Entry<String, CityStatus> entry : memory.getCityStatuses().entrySet()) {
+            cities.addProperty(entry.getKey(), entry.getValue().name());
+        }
+        json.add("cities", cities);
+
+        JsonObject quests = new JsonObject();
+        for (Map.Entry<String, QuestProgress> entry : memory.getQuests().entrySet()) {
+            JsonObject quest = new JsonObject();
+            quest.addProperty("status", entry.getValue().getStatus().name());
+            quest.addProperty("outcomeId", entry.getValue().getOutcomeId());
+            quests.add(entry.getKey(), quest);
+        }
+        json.add("quests", quests);
+        json.add("enemyFactions", encodeStrings(memory.getEnemyFactionIds()));
+        json.add("betrayedCharacters", encodeStrings(memory.getBetrayedCharacterIds()));
+        json.add("foundItems", encodeStrings(memory.getFoundItemIds()));
+
+        JsonObject decisions = new JsonObject();
+        for (Map.Entry<String, ImportantDecision> entry : memory.getImportantDecisions().entrySet()) {
+            JsonObject decision = new JsonObject();
+            decision.addProperty("outcomeId", entry.getValue().getOutcomeId());
+            decision.addProperty("summary", entry.getValue().getSummary());
+            decisions.add(entry.getKey(), decision);
+        }
+        json.add("importantDecisions", decisions);
+
+        JsonArray history = new JsonArray();
+        for (WorldMemoryEvent event : memory.getHistory()) {
+            JsonObject eventJson = new JsonObject();
+            eventJson.addProperty("sequence", event.getSequence());
+            eventJson.addProperty("type", event.getType().name());
+            eventJson.addProperty("subjectId", event.getSubjectId());
+            eventJson.addProperty("previousValue", event.getPreviousValue());
+            eventJson.addProperty("newValue", event.getNewValue());
+            eventJson.addProperty("sourceId", event.getSourceId());
+            eventJson.addProperty("summary", event.getSummary());
+            history.add(eventJson);
+        }
+        json.add("history", history);
+        return json;
+    }
+
+    private WorldMemory decodeWorldMemory(JsonObject json) {
+        LinkedHashMap<String, NpcStatus> npcs = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry : required(json, "npcs").getAsJsonObject().entrySet()) {
+            npcs.put(entry.getKey(), NpcStatus.valueOf(entry.getValue().getAsString()));
+        }
+
+        LinkedHashMap<String, CityStatus> cities = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry : required(json, "cities").getAsJsonObject().entrySet()) {
+            cities.put(entry.getKey(), CityStatus.valueOf(entry.getValue().getAsString()));
+        }
+
+        LinkedHashMap<String, QuestProgress> quests = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry : required(json, "quests").getAsJsonObject().entrySet()) {
+            JsonObject quest = entry.getValue().getAsJsonObject();
+            quests.put(
+                    entry.getKey(),
+                    QuestProgress.restore(
+                            QuestStatus.valueOf(required(quest, "status").getAsString()),
+                            optionalString(quest, "outcomeId", "")
+                    )
+            );
+        }
+
+        LinkedHashMap<String, ImportantDecision> decisions = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry
+                : required(json, "importantDecisions").getAsJsonObject().entrySet()) {
+            JsonObject decision = entry.getValue().getAsJsonObject();
+            decisions.put(
+                    entry.getKey(),
+                    new ImportantDecision(
+                            required(decision, "outcomeId").getAsString(),
+                            required(decision, "summary").getAsString()
+                    )
+            );
+        }
+
+        ArrayList<WorldMemoryEvent> history = new ArrayList<>();
+        for (JsonElement element : required(json, "history").getAsJsonArray()) {
+            JsonObject event = element.getAsJsonObject();
+            history.add(new WorldMemoryEvent(
+                    required(event, "sequence").getAsInt(),
+                    WorldMemoryEventType.valueOf(required(event, "type").getAsString()),
+                    required(event, "subjectId").getAsString(),
+                    optionalString(event, "previousValue", ""),
+                    required(event, "newValue").getAsString(),
+                    required(event, "sourceId").getAsString(),
+                    required(event, "summary").getAsString()
+            ));
+        }
+
+        return WorldMemory.restore(
+                npcs,
+                cities,
+                quests,
+                decodeStrings(required(json, "enemyFactions").getAsJsonArray()),
+                decodeStrings(required(json, "betrayedCharacters").getAsJsonArray()),
+                decodeStrings(required(json, "foundItems").getAsJsonArray()),
+                decisions,
+                history
         );
     }
 

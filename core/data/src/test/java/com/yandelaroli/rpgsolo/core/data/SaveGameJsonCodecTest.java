@@ -9,15 +9,21 @@ import com.google.gson.JsonParser;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.model.CityStatus;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.Flaw;
+import com.yandelaroli.rpgsolo.core.model.ImportantDecision;
 import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
+import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.Talent;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
+import com.yandelaroli.rpgsolo.core.model.WorldMemory;
+import com.yandelaroli.rpgsolo.core.model.WorldMemoryEvent;
+import com.yandelaroli.rpgsolo.core.model.WorldMemoryEventType;
 
 import org.junit.Test;
 
@@ -26,6 +32,7 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Collections;
 
 public class SaveGameJsonCodecTest {
     private static final String LEGACY_V1_PAYLOAD = """
@@ -83,6 +90,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(0, migrated.getExplorationProgress().getTraveledHours());
         assertEquals(0, migrated.getExplorationProgress().getEventCount());
         assertFalse(migrated.getNarrativeProgress().isStarted());
+        assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
     }
 
     @Test
@@ -103,6 +111,22 @@ public class SaveGameJsonCodecTest {
         assertTrue(migrated.getExplorationProgress().hasDiscoveredLocation("lantern-bridge"));
         assertEquals(4, migrated.getExplorationProgress().getTraveledHours());
         assertFalse(migrated.getNarrativeProgress().isStarted());
+        assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
+    }
+
+    @Test
+    public void migratesSchemaThreeWithoutLosingNarrative() {
+        SaveGame current = saveWithAllProgress();
+        JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
+        legacy.addProperty("schemaVersion", 3);
+        legacy.remove("worldMemory");
+
+        SaveGame migrated = codec.decode(legacy.toString());
+
+        assertEquals(current.getCharacter().getName(), migrated.getCharacter().getName());
+        assertEquals(current.getExplorationProgress(), migrated.getExplorationProgress());
+        assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
+        assertEquals(WorldMemory.empty(), migrated.getWorldMemory());
     }
 
     @Test
@@ -110,26 +134,18 @@ public class SaveGameJsonCodecTest {
         ExplorationProgress exploration = ExplorationProgress.initial(new WorldPosition(5, 4))
                 .arriveAt(new WorldPosition(6, 4), "lantern-bridge", 2, true)
                 .arriveAt(new WorldPosition(6, 5), "silent-ruins", 3, false);
-        SaveGame original = new SaveGame(
-                SaveGame.MAIN_SLOT_ID,
-                character(),
-                new WorldPosition(5, 4),
-                exploration,
-                narrativeProgress(),
-                "exploration",
-                1_000L,
-                2_000L
-        );
+        SaveGame original = saveWithAllProgress(exploration);
 
         String payload = codec.encode(original);
         SaveGame restored = codec.decode(payload);
 
-        assertEquals(3, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
+        assertEquals(4, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
         assertEquals(original.getSlotId(), restored.getSlotId());
         assertEquals(original.getCharacter().getName(), restored.getCharacter().getName());
         assertEquals(original.getPosition(), restored.getPosition());
         assertEquals(exploration, restored.getExplorationProgress());
         assertEquals(original.getNarrativeProgress(), restored.getNarrativeProgress());
+        assertEquals(original.getWorldMemory(), restored.getWorldMemory());
         assertEquals("exploration", restored.getLastScreen());
         assertEquals(1_000L, restored.getCreatedAtEpochMillis());
         assertEquals(2_000L, restored.getUpdatedAtEpochMillis());
@@ -181,6 +197,69 @@ public class SaveGameJsonCodecTest {
                 Arrays.asList("inspect-seal", "present-proof"),
                 quests,
                 "accord"
+        );
+    }
+
+    private SaveGame saveWithAllProgress() {
+        ExplorationProgress exploration = ExplorationProgress.initial(new WorldPosition(5, 4))
+                .arriveAt(new WorldPosition(6, 4), "lantern-bridge", 2, true);
+        return saveWithAllProgress(exploration);
+    }
+
+    private SaveGame saveWithAllProgress(ExplorationProgress exploration) {
+        return new SaveGame(
+                SaveGame.MAIN_SLOT_ID,
+                character(),
+                new WorldPosition(5, 4),
+                exploration,
+                narrativeProgress(),
+                worldMemory(),
+                "exploration",
+                1_000L,
+                2_000L
+        );
+    }
+
+    private WorldMemory worldMemory() {
+        LinkedHashMap<String, NpcStatus> npcs = new LinkedHashMap<>();
+        npcs.put("watcher-iara", NpcStatus.ALIVE);
+        LinkedHashMap<String, CityStatus> cities = new LinkedHashMap<>();
+        cities.put("lantern-bridge", CityStatus.SAVED);
+        LinkedHashMap<String, QuestProgress> quests = new LinkedHashMap<>();
+        quests.put("bridge-crisis", QuestProgress.completed("evidence"));
+        LinkedHashMap<String, ImportantDecision> decisions = new LinkedHashMap<>();
+        decisions.put(
+                "bridge-verdict",
+                new ImportantDecision("reopen-with-evidence", "A ponte foi reaberta com provas.")
+        );
+        return WorldMemory.restore(
+                npcs,
+                cities,
+                quests,
+                new LinkedHashSet<>(Collections.singletonList("broken-seal-conspiracy")),
+                new LinkedHashSet<>(Collections.singletonList("merchant-sera")),
+                new LinkedHashSet<>(Collections.singletonList("forged-seal-mold")),
+                decisions,
+                Arrays.asList(
+                        new WorldMemoryEvent(
+                                1,
+                                WorldMemoryEventType.NPC_STATUS,
+                                "watcher-iara",
+                                "",
+                                "ALIVE",
+                                "test",
+                                "Iara sobreviveu."
+                        ),
+                        new WorldMemoryEvent(
+                                2,
+                                WorldMemoryEventType.CITY_STATUS,
+                                "lantern-bridge",
+                                "",
+                                "SAVED",
+                                "test",
+                                "A ponte foi salva."
+                        )
+                )
         );
     }
 }
