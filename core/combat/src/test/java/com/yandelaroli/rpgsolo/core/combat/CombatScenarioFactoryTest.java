@@ -8,6 +8,8 @@ import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.Skill;
+import com.yandelaroli.rpgsolo.core.model.Specialization;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionEngine;
 
 import org.junit.Test;
 
@@ -16,6 +18,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class CombatScenarioFactoryTest {
@@ -67,6 +70,41 @@ public class CombatScenarioFactoryTest {
         assertEquals(5, player.getMeleeAttackBonus());
         assertEquals(3, player.getRangedAttackBonus());
         assertEquals(16, player.getDefense());
+    }
+
+    @Test
+    public void advancedAbilitiesAreLockedForStartingCharacter() {
+        CombatEngine engine = CombatScenarioFactory.createTraining(
+                character(),
+                sides -> Math.min(10, sides)
+        );
+
+        assertTrue(engine.isPlayerAbilityUnlocked(CombatAbility.MELEE_STRIKE));
+        assertTrue(engine.isPlayerAbilityUnlocked(CombatAbility.RANGED_SHOT));
+        assertFalse(engine.isPlayerAbilityUnlocked(CombatAbility.RENDING_BLOW));
+        assertFalse(engine.performPlayerAbility(
+                CombatAbility.RENDING_BLOW,
+                CombatScenarioFactory.RAIDER_ID
+        ).isAccepted());
+        assertEquals(CombatEngine.PLAYER_ACTIONS_PER_TURN, engine.getPlayerActions());
+    }
+
+    @Test
+    public void wayfinderBonusAndAbilityReachTrainingArena() {
+        ProgressionEngine progression = new ProgressionEngine(character());
+        progression.awardExperience(700);
+        progression.increaseAttribute(Attribute.PERCEPTION);
+        progression.increaseAttribute(Attribute.PERCEPTION);
+        progression.unlockSpecialization(Specialization.WAYFINDER);
+
+        CombatEngine engine = CombatScenarioFactory.createTraining(
+                progression.getCharacter(),
+                sides -> Math.min(10, sides)
+        );
+
+        assertEquals(4, engine.getPlayer().getRangedAttackBonus());
+        assertTrue(engine.isPlayerAbilityUnlocked(CombatAbility.CONCUSSIVE_SHOT));
+        assertFalse(engine.isPlayerAbilityUnlocked(CombatAbility.RENDING_BLOW));
     }
 
     private CharacterProfile character() {

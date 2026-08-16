@@ -10,8 +10,8 @@ android {
         applicationId 'com.yandelaroli.rpgsolo'
         minSdk 26
         targetSdk 36
-        versionCode 9
-        versionName '0.9.0-module-9'
+        versionCode 10
+        versionName '0.10.0-module-10'
     }
 
     buildTypes {
@@ -37,6 +37,7 @@ dependencies {
     implementation project(':core:npc')
     implementation project(':core:faction')
     implementation project(':core:inventory')
+    implementation project(':core:progression')
     implementation project(':core:data')
     implementation project(':core:ui')
     implementation project(':feature:menu')
@@ -50,4 +51,5 @@ dependencies {
     implementation project(':feature:npc')
     implementation project(':feature:faction')
     implementation project(':feature:inventory')
+    implementation project(':feature:progression')
 }

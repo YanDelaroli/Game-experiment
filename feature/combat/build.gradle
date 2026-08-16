@@ -21,5 +21,6 @@ dependencies {
     implementation project(':core:rules')
     implementation project(':core:combat')
     implementation project(':core:inventory')
+    implementation project(':core:progression')
     implementation project(':core:ui')
 }

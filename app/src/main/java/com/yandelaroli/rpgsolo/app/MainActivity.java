@@ -48,6 +48,8 @@ import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
+import com.yandelaroli.rpgsolo.core.model.Specialization;
+import com.yandelaroli.rpgsolo.core.model.Talent;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 import com.yandelaroli.rpgsolo.core.model.WorldMemory;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckRequest;
@@ -63,6 +65,10 @@ import com.yandelaroli.rpgsolo.core.narrative.NarrativeResult;
 import com.yandelaroli.rpgsolo.core.npc.NpcDemoFactory;
 import com.yandelaroli.rpgsolo.core.npc.NpcRelationshipEngine;
 import com.yandelaroli.rpgsolo.core.npc.NpcRelationshipResult;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionAbility;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionBonuses;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionEngine;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionResult;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryDemoFactory;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine;
@@ -77,6 +83,7 @@ import com.yandelaroli.rpgsolo.feature.inventory.InventoryScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.narrative.NarrativeScreen;
 import com.yandelaroli.rpgsolo.feature.npc.NpcScreen;
+import com.yandelaroli.rpgsolo.feature.progression.ProgressionScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
 import com.yandelaroli.rpgsolo.feature.world.WorldMemoryScreen;
 
@@ -92,7 +99,7 @@ import java.util.function.Supplier;
 public final class MainActivity extends Activity {
     private enum Screen {
         MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE,
-        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, CHECKS
+        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, PROGRESSION, CHECKS
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -155,6 +162,10 @@ public final class MainActivity extends Activity {
                                 + "\nInventário: "
                                 + activeSave.getInventoryProgress().getDistinctItemCount() + " tipos • "
                                 + activeSave.getInventoryProgress().getEquippedItemCount() + " equipado(s)"
+                                + "\nProgressão: "
+                                + activeSave.getCharacter().getSpecializations().size()
+                                + " especialização(ões) • "
+                                + totalUnspentPoints(activeSave.getCharacter()) + " ponto(s) disponível(is)"
                             : "";
                     displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
                         @Override public void onNewGame() { confirmNewGame(); }
@@ -288,6 +299,11 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onOpenProgression() {
+                showProgression();
+            }
+
+            @Override
             public void onSaveRequested() {
                 saveNow(() -> Toast.makeText(MainActivity.this, "Jornada salva no aparelho.", Toast.LENGTH_SHORT).show());
             }
@@ -317,10 +333,14 @@ public final class MainActivity extends Activity {
                 activeSave.getInventoryProgress(),
                 activeSave.getCharacter()
         ).getBonuses().getActionCheckBonus();
+        int progressionBonus = new ProgressionEngine(
+                activeSave.getCharacter()
+        ).getBonuses().getActionCheckBonus();
         displayScreen(new RulesScreen(
                 this,
                 activeSave.getCharacter(),
-                equipmentBonus
+                equipmentBonus,
+                progressionBonus
         ).create(new RulesScreen.Listener() {
             @Override public void onBackToGame() { showGame(); }
             @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
@@ -471,10 +491,30 @@ public final class MainActivity extends Activity {
         ));
     }
 
+    private void showProgression() {
+        if (activeSave == null) return;
+        currentScreen = Screen.PROGRESSION;
+        navigationToken++;
+        displayScreen(ProgressionScreen.create(
+                this,
+                activeSave.getCharacter(),
+                new ProgressionScreen.Listener() {
+                    @Override
+                    public void onCharacterChanged(CharacterProfile character) {
+                        activeSave = activeSave.withCharacter(character);
+                        scheduleAutosave();
+                    }
+
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+                }
+        ));
+    }
+
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem, as posições, as descobertas, a narrativa, a memória do mundo, as relações com NPCs, a política e o inventário deste aparelho.")
+                .setMessage("Esta ação remove o personagem, sua progressão, as posições, as descobertas, a narrativa, a memória do mundo, as relações com NPCs, a política e o inventário deste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -535,14 +575,74 @@ public final class MainActivity extends Activity {
         }
 
         CharacterProfile advanced = sample.gainExperience(250);
-        boolean progressionPassed = advanced.getLevel() == 3
+        boolean levelPassed = advanced.getLevel() == 3
                 && advanced.getUnspentAttributePoints() == 2
-                && advanced.getUnspentTalentPoints() == 1;
+                && advanced.getUnspentTalentPoints() == 1
+                && advanced.getUnspentSkillPoints() == 1
+                && advanced.getUnspentSpecializationPoints() == 0;
         results.add(new ModuleCheckScreen.Result(
-                "Progressão",
-                progressionPassed,
-                progressionPassed ? "A experiência elevou o personagem ao nível 3 e concedeu os pontos esperados."
+                "Experiência e níveis",
+                levelPassed,
+                levelPassed ? "A experiência elevou o personagem ao nível 3 e concedeu os pontos esperados."
                         : "O cálculo de nível ou recompensas não produziu o resultado esperado."
+        ));
+
+        ProgressionEngine progressionEngine = new ProgressionEngine(sample);
+        ProgressionResult milestone = progressionEngine.awardExperience(700);
+        ProgressionResult firstPerception = progressionEngine.increaseAttribute(Attribute.PERCEPTION);
+        ProgressionResult secondPerception = progressionEngine.increaseAttribute(Attribute.PERCEPTION);
+        ProgressionResult medicine = progressionEngine.trainSkill(Skill.MEDICINE);
+        ProgressionResult talent = progressionEngine.unlockTalent(Talent.QUICK_LEARNER);
+        ProgressionResult specialization = progressionEngine.unlockSpecialization(Specialization.WAYFINDER);
+        CharacterProfile progressedCharacter = progressionEngine.getCharacter();
+        ProgressionBonuses progressionBonuses = progressionEngine.getBonuses();
+        CombatEngine progressedCombat = CombatScenarioFactory.createTraining(
+                progressedCharacter,
+                sides -> Math.min(10, sides)
+        );
+        ActionCheckResult progressedCheck = new RuleEngine(sides -> 10).resolve(
+                new ActionCheckRequest(
+                        progressedCharacter,
+                        Skill.SURVIVAL,
+                        Difficulty.STANDARD,
+                        EquipmentQuality.NEUTRAL,
+                        0,
+                        progressionBonuses.getActionCheckBonus(),
+                        EnumSet.noneOf(ActionCondition.class)
+                )
+        );
+        boolean completeProgressionPassed = milestone.isAccepted()
+                && milestone.getLevelsGained() == 4
+                && firstPerception.isChanged()
+                && secondPerception.isChanged()
+                && medicine.isChanged()
+                && talent.isChanged()
+                && specialization.isChanged()
+                && progressedCharacter.getLevel() == 5
+                && progressedCharacter.getEffectiveAttribute(Attribute.PERCEPTION) == 4
+                && progressedCharacter.getTalents().contains(Talent.QUICK_LEARNER)
+                && progressedCharacter.getTrainedSkills().contains(Skill.MEDICINE)
+                && progressedCharacter.getSpecializations().contains(Specialization.WAYFINDER)
+                && progressionBonuses.getRangedAttackBonus() == 1
+                && progressionBonuses.getActionCheckBonus() == 1
+                && progressionEngine.getUnlockedAbilities().contains(ProgressionAbility.CONCUSSIVE_SHOT)
+                && progressionEngine.getUnlockedAbilities().contains(ProgressionAbility.FIRST_AID)
+                && !progressionEngine.getUnlockedAbilities().contains(ProgressionAbility.RENDING_BLOW)
+                && progressedCombat.getPlayer().getRangedAttackBonus() == 4
+                && progressedCombat.isPlayerAbilityUnlocked(CombatAbility.CONCUSSIVE_SHOT)
+                && progressedCombat.isPlayerAbilityUnlocked(CombatAbility.FIRST_AID)
+                && !progressedCombat.isPlayerAbilityUnlocked(CombatAbility.RENDING_BLOW)
+                && progressedCheck.getModifiers().stream().anyMatch(
+                    modifier -> modifier.getSource()
+                        == com.yandelaroli.rpgsolo.core.rules.ModifierSource.PROGRESSION
+                        && modifier.getValue() == 1
+                );
+        results.add(new ModuleCheckScreen.Result(
+                "Progressão completa",
+                completeProgressionPassed,
+                completeProgressionPassed
+                        ? "Pontos foram distribuídos, o Desbravador foi aprendido e seus bônus e habilidades chegaram às regras e ao combate."
+                        : "A distribuição, os pré-requisitos ou a integração das recompensas divergiu."
         ));
 
         ActionCheckRequest rulesRequest = new ActionCheckRequest(
@@ -823,7 +923,7 @@ public final class MainActivity extends Activity {
                 .withWorldMemory(worldMemory)
                 .withNpcRosterProgress(npcProgress)
                 .withFactionProgress(factionProgress)
-                .withCharacter(inventoryEngine.getCharacter())
+                .withCharacter(progressedCharacter)
                 .withInventoryProgress(inventoryProgress);
         try {
             repository.save(testSave);
@@ -837,12 +937,22 @@ public final class MainActivity extends Activity {
                     && restored.get().getNpcRosterProgress().equals(npcProgress)
                     && restored.get().getFactionProgress().equals(factionProgress)
                     && restored.get().getInventoryProgress().equals(inventoryProgress)
+                    && restored.get().getCharacter().getTalents()
+                        .equals(progressedCharacter.getTalents())
+                    && restored.get().getCharacter().getTrainedSkills()
+                        .equals(progressedCharacter.getTrainedSkills())
+                    && restored.get().getCharacter().getSpecializations()
+                        .equals(progressedCharacter.getSpecializations())
+                    && restored.get().getCharacter().getUnspentSkillPoints()
+                        == progressedCharacter.getUnspentSkillPoints()
+                    && restored.get().getCharacter().getUnspentSpecializationPoints()
+                        == progressedCharacter.getUnspentSpecializationPoints()
                     && restored.get().getCharacter().getCurrentHealth()
-                        == inventoryEngine.getCharacter().getCurrentHealth();
+                        == progressedCharacter.getCurrentHealth();
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Personagem, exploração, narrativa, memória, NPCs, política e inventário foram restaurados no banco local."
+                    roundTripPassed ? "Personagem, progressão, exploração, narrativa, memória, NPCs, política e inventário foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -854,7 +964,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, progressão, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -870,6 +980,13 @@ public final class MainActivity extends Activity {
                 .setAttribute(Attribute.PRESENCE, 1)
                 .setSkills(EnumSet.of(Skill.MELEE, Skill.RANGED, Skill.SURVIVAL))
                 .build();
+    }
+
+    private static int totalUnspentPoints(CharacterProfile character) {
+        return character.getUnspentAttributePoints()
+                + character.getUnspentTalentPoints()
+                + character.getUnspentSkillPoints()
+                + character.getUnspentSpecializationPoints();
     }
 
     private void scheduleAutosave() {
@@ -965,6 +1082,7 @@ public final class MainActivity extends Activity {
             case NPCS:
             case FACTIONS:
             case INVENTORY:
+            case PROGRESSION:
                 showGame();
                 break;
             case GAME:

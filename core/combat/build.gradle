@@ -11,5 +11,6 @@ dependencies {
     api project(':core:model')
     api project(':core:rules')
     api project(':core:inventory')
+    api project(':core:progression')
     testImplementation 'junit:junit:4.13.2'
 }

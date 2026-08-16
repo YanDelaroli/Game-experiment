@@ -16,6 +16,7 @@ public class ProgressionTest {
         assertEquals(2, levelTwo.getLevel());
         assertEquals(0, levelTwo.getExperience());
         assertEquals(1, levelTwo.getUnspentAttributePoints());
+        assertEquals(1, levelTwo.getUnspentSkillPoints());
         assertEquals(levelTwo.getMaxHealth(), levelTwo.getCurrentHealth());
     }
 
@@ -41,5 +42,7 @@ public class ProgressionTest {
         assertEquals(0, levelThree.getExperience());
         assertEquals(2, levelThree.getUnspentAttributePoints());
         assertEquals(1, levelThree.getUnspentTalentPoints());
+        assertEquals(1, levelThree.getUnspentSkillPoints());
+        assertEquals(0, levelThree.getUnspentSpecializationPoints());
     }
 }

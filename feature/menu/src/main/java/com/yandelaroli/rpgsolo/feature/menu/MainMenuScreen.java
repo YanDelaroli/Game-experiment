@@ -50,7 +50,7 @@ public final class MainMenuScreen {
         newGameButton.setOnClickListener(view -> listener.onNewGame());
         root.addView(newGameButton);
 
-        Button checkButton = UiKit.secondaryButton(context, "Verificar os Módulos 1 a 9");
+        Button checkButton = UiKit.secondaryButton(context, "Verificar os Módulos 1 a 10");
         checkButton.setOnClickListener(view -> listener.onRunModuleChecks());
         root.addView(checkButton);
 

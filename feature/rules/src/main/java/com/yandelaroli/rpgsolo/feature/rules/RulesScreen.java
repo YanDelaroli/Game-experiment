@@ -39,6 +39,7 @@ public final class RulesScreen {
     private final Context context;
     private final CharacterProfile character;
     private final int equippedItemBonus;
+    private final int progressionBonus;
     private final RuleEngine ruleEngine;
     private final EnumMap<ActionCondition, CheckBox> conditionInputs = new EnumMap<>(ActionCondition.class);
 
@@ -50,13 +51,23 @@ public final class RulesScreen {
     private TextView resultBody;
 
     public RulesScreen(Context context, CharacterProfile character) {
-        this(context, character, 0);
+        this(context, character, 0, 0);
     }
 
     public RulesScreen(Context context, CharacterProfile character, int equippedItemBonus) {
+        this(context, character, equippedItemBonus, 0);
+    }
+
+    public RulesScreen(
+            Context context,
+            CharacterProfile character,
+            int equippedItemBonus,
+            int progressionBonus
+    ) {
         this.context = context;
         this.character = character;
         this.equippedItemBonus = equippedItemBonus;
+        this.progressionBonus = progressionBonus;
         this.ruleEngine = new RuleEngine(new RandomDiceRoller());
     }
 
@@ -66,7 +77,8 @@ public final class RulesScreen {
         root.addView(UiKit.title(context, "Teste de ações"));
         root.addView(UiKit.subtitle(
                 context,
-                character.getName() + " • itens equipados " + signed(equippedItemBonus)
+                character.getName() + " • itens " + signed(equippedItemBonus)
+                        + " • progressão " + signed(progressionBonus)
         ));
 
         addRulesSummary(root);
@@ -85,7 +97,7 @@ public final class RulesScreen {
         card.addView(UiKit.sectionTitle(context, "Como o teste funciona"));
         card.addView(UiKit.body(
                 context,
-                "Resultado = 1d20 + atributo + treinamento + equipamento + condições. "
+                "Resultado = 1d20 + atributo + treinamento + equipamento + progressão + condições. "
                         + "Se o total alcançar o alvo, há sucesso. Um 20 natural sempre é sucesso crítico; "
                         + "um 1 natural sempre é falha crítica."
         ));
@@ -200,6 +212,7 @@ public final class RulesScreen {
                 selectedDifficulty(),
                 selectedEquipment(),
                 equippedItemBonus,
+                progressionBonus,
                 selectedConditions()
         );
         ActionCheckResult result = ruleEngine.resolve(request);
@@ -239,13 +252,15 @@ public final class RulesScreen {
             conditionModifier += condition.getModifier();
         }
         int totalModifier = attributeModifier + trainingModifier
-                + selectedEquipment().getModifier() + equippedItemBonus + conditionModifier;
+                + selectedEquipment().getModifier() + equippedItemBonus
+                + progressionBonus + conditionModifier;
         Difficulty difficulty = selectedDifficulty();
 
         previewText.setText(
                 skill.getDisplayName() + " usa " + attribute.getDisplayName() + " " + effectiveAttribute
                         + " (" + signed(attributeModifier) + ")\n"
                         + "Treinamento: " + (trained ? "+2" : "+0")
+                        + " • Progressão: " + signed(progressionBonus)
                         + " • Modificador final: " + signed(totalModifier) + "\n"
                         + difficulty.getDescription()
         );

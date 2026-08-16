@@ -14,6 +14,10 @@ import android.widget.TextView;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.Skill;
+import com.yandelaroli.rpgsolo.core.model.Specialization;
+import com.yandelaroli.rpgsolo.core.model.Talent;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionAbility;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionEngine;
 import com.yandelaroli.rpgsolo.core.ui.CharacterAvatarView;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 
@@ -63,6 +67,9 @@ public final class CharacterSheetScreen {
                 context,
                 "Pontos de atributo disponíveis: " + character.getUnspentAttributePoints()
                         + "\nPontos de talento disponíveis: " + character.getUnspentTalentPoints()
+                        + "\nPontos de habilidade disponíveis: " + character.getUnspentSkillPoints()
+                        + "\nPontos de especialização disponíveis: "
+                        + character.getUnspentSpecializationPoints()
         ));
         root.addView(progression);
 
@@ -85,9 +92,24 @@ public final class CharacterSheetScreen {
         for (Skill skill : sortedSkills) {
             traits.addView(UiKit.body(context, "• " + skill.getDisplayName()));
         }
-        traits.addView(UiKit.sectionTitle(context, "Talento"));
-        traits.addView(UiKit.body(context, character.getTalent().getDisplayName()));
-        traits.addView(UiKit.muted(context, character.getTalent().getDescription()));
+        traits.addView(UiKit.sectionTitle(context, "Talentos"));
+        for (Talent talent : character.getTalents()) {
+            traits.addView(UiKit.body(context, "• " + talent.getDisplayName()));
+            traits.addView(UiKit.muted(context, talent.getDescription()));
+        }
+        traits.addView(UiKit.sectionTitle(context, "Especializações"));
+        if (character.getSpecializations().isEmpty()) {
+            traits.addView(UiKit.muted(context, "Nenhuma especialização aprendida."));
+        } else {
+            for (Specialization specialization : character.getSpecializations()) {
+                traits.addView(UiKit.body(context, "• " + specialization.getDisplayName()));
+                traits.addView(UiKit.muted(context, specialization.getDescription()));
+            }
+        }
+        traits.addView(UiKit.sectionTitle(context, "Habilidades liberadas"));
+        for (ProgressionAbility ability : new ProgressionEngine(character).getUnlockedAbilities()) {
+            traits.addView(UiKit.body(context, "• " + ability.getDisplayName()));
+        }
         traits.addView(UiKit.sectionTitle(context, "Defeito"));
         traits.addView(UiKit.body(context, character.getFlaw().getDisplayName()));
         traits.addView(UiKit.muted(context, character.getFlaw().getDescription()));

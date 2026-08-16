@@ -4,6 +4,9 @@ import com.yandelaroli.rpgsolo.core.inventory.InventoryBonuses;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.Skill;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionAbility;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionBonuses;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionEngine;
 import com.yandelaroli.rpgsolo.core.rules.DiceRoller;
 import com.yandelaroli.rpgsolo.core.rules.DieType;
 import com.yandelaroli.rpgsolo.core.rules.RuleEngine;
@@ -11,6 +14,8 @@ import com.yandelaroli.rpgsolo.core.rules.RuleEngine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.EnumSet;
+import java.util.Set;
 
 public final class CombatScenarioFactory {
     public static final int TRAINING_GRID_WIDTH = 8;
@@ -30,8 +35,27 @@ public final class CombatScenarioFactory {
             InventoryBonuses equipmentBonuses,
             DiceRoller diceRoller
     ) {
+        ProgressionEngine progression = new ProgressionEngine(character);
+        return createTraining(
+                character,
+                equipmentBonuses,
+                progression.getBonuses(),
+                progression.getUnlockedAbilities(),
+                diceRoller
+        );
+    }
+
+    public static CombatEngine createTraining(
+            CharacterProfile character,
+            InventoryBonuses equipmentBonuses,
+            ProgressionBonuses progressionBonuses,
+            Set<ProgressionAbility> unlockedAbilities,
+            DiceRoller diceRoller
+    ) {
         Objects.requireNonNull(character, "O personagem é obrigatório.");
         Objects.requireNonNull(equipmentBonuses, "Os bônus de equipamento são obrigatórios.");
+        Objects.requireNonNull(progressionBonuses, "Os bônus de progressão são obrigatórios.");
+        Objects.requireNonNull(unlockedAbilities, "As habilidades liberadas são obrigatórias.");
         int strengthBonus = RuleEngine.attributeModifierFor(character.getEffectiveAttribute(Attribute.STRENGTH));
         int agilityBonus = RuleEngine.attributeModifierFor(character.getEffectiveAttribute(Attribute.AGILITY));
         int meleeTraining = character.getTrainedSkills().contains(Skill.MELEE) ? RuleEngine.TRAINED_SKILL_BONUS : 0;
@@ -43,13 +67,16 @@ public final class CombatScenarioFactory {
                 character.getName(),
                 CombatTeam.PLAYER,
                 new GridPosition(1, 3),
-                character.getMaxHealth(),
-                character.getMaxHealth(),
-                character.getMaxEnergy(),
-                character.getMaxEnergy(),
-                Math.max(8, 10 + agilityBonus + equipmentBonuses.getDefenseBonus()),
-                strengthBonus + meleeTraining + equipmentBonuses.getMeleeAttackBonus(),
-                agilityBonus + rangedTraining + equipmentBonuses.getRangedAttackBonus(),
+                character.getMaxHealth() + progressionBonuses.getMaxHealthBonus(),
+                character.getMaxHealth() + progressionBonuses.getMaxHealthBonus(),
+                character.getMaxEnergy() + progressionBonuses.getMaxEnergyBonus(),
+                character.getMaxEnergy() + progressionBonuses.getMaxEnergyBonus(),
+                Math.max(8, 10 + agilityBonus + equipmentBonuses.getDefenseBonus()
+                        + progressionBonuses.getDefenseBonus()),
+                strengthBonus + meleeTraining + equipmentBonuses.getMeleeAttackBonus()
+                        + progressionBonuses.getMeleeAttackBonus(),
+                agilityBonus + rangedTraining + equipmentBonuses.getRangedAttackBonus()
+                        + progressionBonuses.getRangedAttackBonus(),
                 2,
                 1,
                 DieType.D6,
@@ -106,7 +133,28 @@ public final class CombatScenarioFactory {
                 TRAINING_GRID_HEIGHT,
                 units,
                 PLAYER_ID,
-                diceRoller
+                diceRoller,
+                mapCombatAbilities(unlockedAbilities)
         );
+    }
+
+    private static Set<CombatAbility> mapCombatAbilities(Set<ProgressionAbility> abilities) {
+        EnumSet<CombatAbility> combatAbilities = EnumSet.noneOf(CombatAbility.class);
+        if (abilities.contains(ProgressionAbility.MELEE_STRIKE)) {
+            combatAbilities.add(CombatAbility.MELEE_STRIKE);
+        }
+        if (abilities.contains(ProgressionAbility.RANGED_SHOT)) {
+            combatAbilities.add(CombatAbility.RANGED_SHOT);
+        }
+        if (abilities.contains(ProgressionAbility.RENDING_BLOW)) {
+            combatAbilities.add(CombatAbility.RENDING_BLOW);
+        }
+        if (abilities.contains(ProgressionAbility.CONCUSSIVE_SHOT)) {
+            combatAbilities.add(CombatAbility.CONCUSSIVE_SHOT);
+        }
+        if (abilities.contains(ProgressionAbility.FIRST_AID)) {
+            combatAbilities.add(CombatAbility.FIRST_AID);
+        }
+        return combatAbilities;
     }
 }
