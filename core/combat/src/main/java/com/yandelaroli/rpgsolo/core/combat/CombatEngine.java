@@ -7,6 +7,7 @@ import com.yandelaroli.rpgsolo.core.rules.RuleEngine;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,7 @@ public final class CombatEngine {
     private final List<CombatUnit> units;
     private final String playerId;
     private final RuleEngine ruleEngine;
+    private final EnumSet<CombatAbility> unlockedPlayerAbilities;
     private final List<String> log = new ArrayList<>();
 
     private CombatPhase phase = CombatPhase.PLAYER_TURN;
@@ -30,6 +32,17 @@ public final class CombatEngine {
     private int playerActions = PLAYER_ACTIONS_PER_TURN;
 
     CombatEngine(int gridWidth, int gridHeight, List<CombatUnit> units, String playerId, DiceRoller diceRoller) {
+        this(gridWidth, gridHeight, units, playerId, diceRoller, EnumSet.allOf(CombatAbility.class));
+    }
+
+    CombatEngine(
+            int gridWidth,
+            int gridHeight,
+            List<CombatUnit> units,
+            String playerId,
+            DiceRoller diceRoller,
+            Set<CombatAbility> unlockedPlayerAbilities
+    ) {
         if (gridWidth < 2 || gridHeight < 2) {
             throw new IllegalArgumentException("A arena precisa ter ao menos 2 por 2 espaços.");
         }
@@ -38,6 +51,10 @@ public final class CombatEngine {
         this.units = new ArrayList<>(Objects.requireNonNull(units, "As unidades são obrigatórias."));
         this.playerId = Objects.requireNonNull(playerId, "O jogador é obrigatório.");
         this.ruleEngine = new RuleEngine(Objects.requireNonNull(diceRoller, "A fonte de dados é obrigatória."));
+        Objects.requireNonNull(unlockedPlayerAbilities, "As habilidades liberadas são obrigatórias.");
+        this.unlockedPlayerAbilities = unlockedPlayerAbilities.isEmpty()
+                ? EnumSet.noneOf(CombatAbility.class)
+                : EnumSet.copyOf(unlockedPlayerAbilities);
         validateInitialState();
         addLog("Rodada 1: " + getPlayer().getName() + " começa com duas ações.");
     }
@@ -48,6 +65,14 @@ public final class CombatEngine {
     public int getRound() { return round; }
     public int getPlayerActions() { return playerActions; }
     public CombatUnit getPlayer() { return findRequired(playerId); }
+
+    public boolean isPlayerAbilityUnlocked(CombatAbility ability) {
+        return unlockedPlayerAbilities.contains(Objects.requireNonNull(ability));
+    }
+
+    public Set<CombatAbility> getUnlockedPlayerAbilities() {
+        return Collections.unmodifiableSet(unlockedPlayerAbilities);
+    }
 
     public List<CombatUnit> getUnits() {
         return Collections.unmodifiableList(units);
@@ -113,6 +138,11 @@ public final class CombatEngine {
 
     public CombatCommandResult performPlayerAbility(CombatAbility ability, String targetId) {
         Objects.requireNonNull(ability, "A habilidade é obrigatória.");
+        if (!unlockedPlayerAbilities.contains(ability)) {
+            return CombatCommandResult.rejected(
+                    ability.getDisplayName() + " ainda não foi liberada pela progressão."
+            );
+        }
         CombatCommandResult readiness = playerReadiness();
         if (readiness != null) return readiness;
         CombatUnit player = getPlayer();

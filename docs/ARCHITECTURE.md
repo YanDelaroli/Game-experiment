@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 9
+# Arquitetura dos Módulos 1 a 10
 
 ## Princípios
 
@@ -12,6 +12,7 @@
 - **Relações pessoais isoladas:** `:core:npc` é Java puro; personalidade, objetivos e aprovação produzem consequências determinísticas sem depender da interface.
 - **Política independente:** `:core:faction` é Java puro; reputações, missões exclusivas e conflitos não alteram silenciosamente relações pessoais.
 - **Posse separada do conteúdo:** `:core:inventory` é Java puro; o save guarda estado e identificadores, enquanto peso, raridade, efeito e descrição pertencem ao catálogo.
+- **Progressão validada:** `:core:progression` é Java puro; distribui moedas de evolução, valida pré-requisitos e deriva bônus e habilidades sem depender da interface.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -32,6 +33,7 @@ flowchart TD
     npcFeature[":feature:npc"]
     factionFeature[":feature:faction"]
     inventoryFeature[":feature:inventory"]
+    progressionFeature[":feature:progression"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
@@ -42,6 +44,7 @@ flowchart TD
     npc[":core:npc"]
     faction[":core:faction"]
     inventory[":core:inventory"]
+    progression[":core:progression"]
     model[":core:model"]
 
     app --> menu
@@ -55,19 +58,24 @@ flowchart TD
     app --> npcFeature
     app --> factionFeature
     app --> inventoryFeature
+    app --> progressionFeature
+    app --> progression
     app --> data
     app --> rules
     menu --> ui
     character --> ui
     character --> model
+    character --> progression
     game --> ui
     game --> model
     rulesFeature --> ui
     rulesFeature --> rules
     combatFeature --> combat
     combatFeature --> ui
+    combatFeature --> progression
     combat --> rules
     combat --> inventory
+    combat --> progression
     combat --> model
     explorationFeature --> exploration
     explorationFeature --> ui
@@ -89,6 +97,9 @@ flowchart TD
     inventoryFeature --> inventory
     inventoryFeature --> ui
     inventory --> model
+    progressionFeature --> progression
+    progressionFeature --> ui
+    progression --> model
     rules --> model
     ui --> model
     data --> model
@@ -186,16 +197,28 @@ A reputação fica entre -100 e +100 e possui os níveis hostil, desconfiada, ne
 
 O catálogo não é serializado. Assim, a campanha futura poderá associar recompensas narrativas aos mesmos identificadores sem duplicar descrições ou transformar o save em fonte de definições. Itens desconhecidos de versões futuras são preservados pelo estado salvo.
 
+## Fluxo da progressão
+
+1. `CharacterProfile.gainExperience` preserva a curva existente e concede moedas em marcos determinísticos: atributo em cada nível, habilidade nos pares, talento nos múltiplos de 3 e especialização nos múltiplos de 5.
+2. `ProgressionEngine` valida saldo, limite de atributo, duplicidade e os requisitos de cada `SpecializationDefinition` antes de produzir um novo perfil imutável.
+3. Talentos aprendidos passam a formar um conjunto que sempre contém a escolha inicial; bônus de vida, energia e experiência se acumulam sem substituir essa origem.
+4. `ProgressionCatalog` mantém quatro caminhos de prova. Cada um exige nível 5, um atributo efetivo 4 e uma habilidade treinada, e entrega bônus e habilidades declarados.
+5. `ProgressionBonuses` é derivado do perfil, não serializado. O aplicativo o entrega ao motor de regras e ao `CombatScenarioFactory`, evitando gravar cálculos redundantes no save.
+6. A arena recebe somente as habilidades liberadas: ações básicas sempre existem; primeiros socorros exige Medicina; golpe lacerante e disparo concussivo dependem das especializações correspondentes.
+7. `ProgressionScreen` permite receber XP de prova e distribuir cada moeda. Toda alteração retorna o perfil à `MainActivity`, que usa o autosave SQLite existente.
+
+Os botões de XP são um laboratório enquanto missões e recompensas de campanha não existem. Surto rúnico e Palavra de comando já são registrados como habilidades liberadas e seus caminhos aplicam bônus passivos; suas ações próprias serão conectadas ao conteúdo que as utilizar, sem acoplar a progressão a uma campanha prematura.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações, política e inventário ainda vazios.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações, política e inventário ainda vazios; a progressão nasce no próprio personagem.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
 4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 7`. O leitor continua aceitando os schemas 1 a 6: cria exploração, narrativa, memória, elenco, política ou inventário vazio quando o campo ainda não existia, sem apagar dados anteriores. O schema 7 grava quantidades, slots, descobertas e histórico do inventário. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam todas as migrações em cada execução da CI.
+O JSON possui `schemaVersion = 8`. O leitor continua aceitando os schemas 1 a 7: cria os estados ausentes de cada módulo e preserva todos os dados anteriores. Na primeira leitura de um personagem antigo, o codec concede os pontos de habilidade e especialização correspondentes ao nível já alcançado; ao regravar como schema 8, esses saldos passam a ser explícitos e não são duplicados. Talentos, especializações e as duas novas moedas são persistidos no personagem. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam todas as migrações em cada execução da CI.
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos continuam como registros de viagem e os itens são concedidos por um laboratório, não por missões da campanha. A progressão distribuível, especializações e novas habilidades pertencem ao Módulo 10. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos, itens e experiência ainda são concedidos por laboratórios, não por missões da campanha. A geração procedural de conteúdo secundário pertence ao Módulo 11. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.

@@ -1,6 +1,6 @@
 # Roadmap modular
 
-A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os nove primeiros estão implementados.
+A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os dez primeiros estão implementados.
 
 | Módulo | Estado | Entrega testável |
 |---:|---|---|
@@ -13,8 +13,8 @@ A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os
 | 7 | Concluído | NPCs, companheiros, objetivos, aprovação, abandono e traição |
 | 8 | Concluído | Facções, reputação, conflitos e consequências políticas |
 | 9 | Concluído | Inventário, equipamentos, consumíveis, missões e artefatos |
-| 10 | Próximo | Progressão completa, distribuição de pontos e especializações |
-| 11 | Pendente | Geração procedural de conteúdo secundário |
+| 10 | Concluído | Progressão completa, distribuição de pontos, especializações e novas habilidades |
+| 11 | Próximo | Geração procedural de conteúdo secundário |
 | 12 | Pendente | Expansão do banco offline para todos os domínios do jogo |
 | 13 | Pendente | Consolidação e acessibilidade de todas as interfaces |
 | 14 | Pendente | Mundo e campanha originais após estabilizar os sistemas |
@@ -32,4 +32,4 @@ Cada módulo deverá incluir:
 5. roteiro manual para interação, áudio ou renderização;
 6. compatibilidade com saves anteriores e funcionamento sem internet.
 
-O Módulo 10 deverá completar a progressão sem duplicar o ganho de experiência e níveis já existente. Ele deverá tornar pontos distribuíveis, adicionar especializações e novas habilidades, preservando a compatibilidade com os personagens salvos. Os itens e personagens dos laboratórios permanecem conteúdo de prova, não a campanha definitiva.
+O Módulo 11 deverá gerar somente conteúdo secundário reproduzível: nomes, inimigos, tesouros, pequenos eventos, missões e encontros aleatórios. As sementes e os limites precisarão ser testáveis, e o gerador não poderá substituir a campanha definitiva do Módulo 14.

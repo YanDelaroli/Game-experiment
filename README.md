@@ -2,14 +2,14 @@
 
 Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 9 concluídos**. Inventário e equipamentos estão funcionais com conteúdo de prova; a campanha original só será criada no Módulo 14.
+> Estado atual: **Módulos 1 a 10 concluídos**. A progressão completa está funcional com conteúdo de prova; a campanha original só será criada no Módulo 14.
 
 ## O que já funciona
 
 - menu principal com nova jornada, continuação, exclusão do save e autoverificação;
 - criação de personagem com nome e avatar 2D configurável;
 - 6 origens, 6 atributos, 12 habilidades, 4 talentos e 4 defeitos originais;
-- vida, energia, experiência, níveis e pontos de progressão;
+- vida, energia, experiência, níveis e quatro tipos de pontos de progressão;
 - testes de ação com d20, seis dificuldades e quatro resultados possíveis;
 - modificadores transparentes de atributo, treinamento, equipamento e condições acumuláveis;
 - rolador livre de d4, d6, d8, d10, d12 e d20;
@@ -53,7 +53,14 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - itens de missão protegidos contra descarte e equipamentos raros com modificadores acumuláveis;
 - histórico auditável de recebimento, descarte, consumo, equipamento e desequipamento;
 - tela própria para inspecionar o catálogo, montar a carga e usar itens;
-- save `schemaVersion = 7`, compatível com os schemas 1, 2, 3, 4, 5 e 6;
+- 1 ponto de atributo por nível, 1 ponto de habilidade em níveis pares e 1 ponto de talento a cada 3 níveis;
+- pontos de especialização nos níveis 5, 10, 15 e 20, com migração retroativa para personagens antigos;
+- distribuição persistente de atributos até 10, novos treinamentos e múltiplos talentos acumuláveis;
+- quatro especializações de fantasia com requisitos explícitos de nível, atributo efetivo e habilidade treinada;
+- bônus de especialização aplicados à vida, energia, defesa, ataques e testes de ação;
+- habilidades avançadas liberadas por Medicina ou especialização e bloqueadas na arena antes do aprendizado;
+- tela própria para receber XP de prova, distribuir pontos, comparar caminhos e inspecionar habilidades;
+- save `schemaVersion = 8`, compatível com os schemas 1, 2, 3, 4, 5, 6 e 7;
 - cena 2D em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -76,6 +83,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:npc` | personalidades, objetivos, aprovação e estados de companheiros |
 | `:core:faction` | reputações, conflitos, missões exclusivas e consequências políticas |
 | `:core:inventory` | catálogo, pilhas, carga, equipamentos, consumíveis e modificadores |
+| `:core:progression` | distribuição de pontos, especializações, bônus e habilidades liberadas |
 | `:core:data` | serialização e persistência SQLite |
 | `:core:ui` | componentes visuais compartilhados e avatar 2D |
 | `:feature:menu` | menu principal |
@@ -89,6 +97,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:feature:npc` | elenco, perfis, decisões e histórico das relações |
 | `:feature:faction` | equilíbrio de poder, alianças, missões e histórico político |
 | `:feature:inventory` | catálogo, carga, slots, uso de itens e histórico do inventário |
+| `:feature:progression` | experiência de prova, distribuição, requisitos e resumo de habilidades |
 
 Mais detalhes estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). O escopo completo e a ordem dos próximos incrementos estão em [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -103,7 +112,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:inventory:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -124,8 +133,8 @@ Depois do build, a ausência da permissão de rede também pode ser conferida co
 ./scripts/verify-offline-apk.sh
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 9** no menu para testar personagem, progressão, regras, combate, exploração, narrativa, memória do mundo, NPCs, facções, inventário, SQLite e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 10** no menu para testar personagem, progressão distribuível, regras, combate, exploração, narrativa, memória do mundo, NPCs, facções, inventário, SQLite e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md), [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md), [docs/MODULE_08_ACCEPTANCE.md](docs/MODULE_08_ACCEPTANCE.md) e [docs/MODULE_09_ACCEPTANCE.md](docs/MODULE_09_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md), [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md), [docs/MODULE_08_ACCEPTANCE.md](docs/MODULE_08_ACCEPTANCE.md), [docs/MODULE_09_ACCEPTANCE.md](docs/MODULE_09_ACCEPTANCE.md) e [docs/MODULE_10_ACCEPTANCE.md](docs/MODULE_10_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.

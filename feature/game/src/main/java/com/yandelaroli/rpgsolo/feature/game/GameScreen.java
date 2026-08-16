@@ -25,6 +25,7 @@ public final class GameScreen {
         void onOpenNpcs();
         void onOpenFactions();
         void onOpenInventory();
+        void onOpenProgression();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -123,6 +124,10 @@ public final class GameScreen {
         Button inventoryButton = UiKit.primaryButton(context, "Abrir inventário e equipamentos");
         inventoryButton.setOnClickListener(view -> listener.onOpenInventory());
         root.addView(inventoryButton);
+
+        Button progressionButton = UiKit.primaryButton(context, "Evoluir personagem");
+        progressionButton.setOnClickListener(view -> listener.onOpenProgression());
+        root.addView(progressionButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());

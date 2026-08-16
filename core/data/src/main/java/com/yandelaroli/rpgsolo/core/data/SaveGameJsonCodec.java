@@ -36,6 +36,7 @@ import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
+import com.yandelaroli.rpgsolo.core.model.Specialization;
 import com.yandelaroli.rpgsolo.core.model.Talent;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 import com.yandelaroli.rpgsolo.core.model.WorldMemory;
@@ -53,7 +54,7 @@ import java.util.Set;
 
 final class SaveGameJsonCodec {
     private static final Gson GSON = new Gson();
-    private static final int SCHEMA_VERSION = 7;
+    private static final int SCHEMA_VERSION = 8;
     private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
@@ -84,7 +85,10 @@ final class SaveGameJsonCodec {
 
             JsonObject positionJson = required(root, "position").getAsJsonObject();
             WorldPosition position = decodePosition(positionJson);
-            CharacterProfile character = decodeCharacter(required(root, "character").getAsJsonObject());
+            CharacterProfile character = decodeCharacter(
+                    required(root, "character").getAsJsonObject(),
+                    version
+            );
             ExplorationProgress exploration = version >= 2 && root.has("exploration")
                     ? decodeExploration(required(root, "exploration").getAsJsonObject())
                     : ExplorationProgress.initial(position);
@@ -136,6 +140,16 @@ final class SaveGameJsonCodec {
             skills.add(skill.name());
         }
 
+        JsonArray talents = new JsonArray();
+        for (Talent talent : character.getTalents()) {
+            talents.add(talent.name());
+        }
+
+        JsonArray specializations = new JsonArray();
+        for (Specialization specialization : character.getSpecializations()) {
+            specializations.add(specialization.name());
+        }
+
         Appearance appearance = character.getAppearance();
         JsonObject appearanceJson = new JsonObject();
         appearanceJson.addProperty("bodyType", appearance.getBodyType().name());
@@ -151,17 +165,21 @@ final class SaveGameJsonCodec {
         json.add("attributes", attributes);
         json.add("skills", skills);
         json.addProperty("talent", character.getTalent().name());
+        json.add("talents", talents);
+        json.add("specializations", specializations);
         json.addProperty("flaw", character.getFlaw().name());
         json.addProperty("level", character.getLevel());
         json.addProperty("experience", character.getExperience());
         json.addProperty("unspentAttributePoints", character.getUnspentAttributePoints());
         json.addProperty("unspentTalentPoints", character.getUnspentTalentPoints());
+        json.addProperty("unspentSkillPoints", character.getUnspentSkillPoints());
+        json.addProperty("unspentSpecializationPoints", character.getUnspentSpecializationPoints());
         json.addProperty("currentHealth", character.getCurrentHealth());
         json.addProperty("currentEnergy", character.getCurrentEnergy());
         return json;
     }
 
-    private CharacterProfile decodeCharacter(JsonObject json) {
+    private CharacterProfile decodeCharacter(JsonObject json, int schemaVersion) {
         JsonObject appearanceJson = required(json, "appearance").getAsJsonObject();
         Appearance appearance = new Appearance(
                 Appearance.BodyType.valueOf(required(appearanceJson, "bodyType").getAsString()),
@@ -182,6 +200,28 @@ final class SaveGameJsonCodec {
             skills.add(Skill.valueOf(skill.getAsString()));
         }
 
+        Talent primaryTalent = Talent.valueOf(required(json, "talent").getAsString());
+        EnumSet<Talent> talents = EnumSet.of(primaryTalent);
+        EnumSet<Specialization> specializations = EnumSet.noneOf(Specialization.class);
+        int level = required(json, "level").getAsInt();
+        int unspentSkillPoints;
+        int unspentSpecializationPoints;
+        if (schemaVersion >= 8) {
+            talents.clear();
+            for (JsonElement talent : required(json, "talents").getAsJsonArray()) {
+                talents.add(Talent.valueOf(talent.getAsString()));
+            }
+            talents.add(primaryTalent);
+            for (JsonElement specialization : required(json, "specializations").getAsJsonArray()) {
+                specializations.add(Specialization.valueOf(specialization.getAsString()));
+            }
+            unspentSkillPoints = required(json, "unspentSkillPoints").getAsInt();
+            unspentSpecializationPoints = required(json, "unspentSpecializationPoints").getAsInt();
+        } else {
+            unspentSkillPoints = CharacterProfile.skillPointsEarnedThroughLevel(level);
+            unspentSpecializationPoints = CharacterProfile.specializationPointsEarnedThroughLevel(level);
+        }
+
         return CharacterProfile.restore(
                 required(json, "id").getAsString(),
                 required(json, "name").getAsString(),
@@ -189,12 +229,16 @@ final class SaveGameJsonCodec {
                 Origin.valueOf(required(json, "origin").getAsString()),
                 attributes,
                 skills,
-                Talent.valueOf(required(json, "talent").getAsString()),
+                primaryTalent,
+                talents,
+                specializations,
                 Flaw.valueOf(required(json, "flaw").getAsString()),
-                required(json, "level").getAsInt(),
+                level,
                 required(json, "experience").getAsInt(),
                 required(json, "unspentAttributePoints").getAsInt(),
                 required(json, "unspentTalentPoints").getAsInt(),
+                unspentSkillPoints,
+                unspentSpecializationPoints,
                 required(json, "currentHealth").getAsInt(),
                 required(json, "currentEnergy").getAsInt()
         );

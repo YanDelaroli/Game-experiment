@@ -157,6 +157,26 @@ public class RuleEngineTest {
         assertEquals(ActionOutcome.SUCCESS, result.getOutcome());
     }
 
+    @Test
+    public void specializationBonusHasItsOwnTransparentModifier() {
+        ActionCheckRequest request = new ActionCheckRequest(
+                trainedCharacter(),
+                Skill.SURVIVAL,
+                Difficulty.DEMANDING,
+                EquipmentQuality.NEUTRAL,
+                1,
+                2,
+                EnumSet.noneOf(ActionCondition.class)
+        );
+
+        ActionCheckResult result = new RuleEngine(sides -> 10).resolve(request);
+
+        assertEquals(4, result.getModifiers().size());
+        assertEquals(ModifierSource.PROGRESSION, result.getModifiers().get(3).getSource());
+        assertEquals(2, result.getModifiers().get(3).getValue());
+        assertEquals(5, result.getTotalModifier());
+    }
+
     private CharacterProfile trainedCharacter() {
         return new CharacterBuilder()
                 .setName("Ari")

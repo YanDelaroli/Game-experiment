@@ -20,10 +20,13 @@ import com.yandelaroli.rpgsolo.core.combat.CombatUnit;
 import com.yandelaroli.rpgsolo.core.combat.GridPosition;
 import com.yandelaroli.rpgsolo.core.inventory.InventoryBonuses;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionBonuses;
+import com.yandelaroli.rpgsolo.core.progression.ProgressionEngine;
 import com.yandelaroli.rpgsolo.core.rules.RandomDiceRoller;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,7 +39,9 @@ public final class CombatScreen {
     private final Context context;
     private final CharacterProfile character;
     private final InventoryBonuses equipmentBonuses;
+    private final ProgressionBonuses progressionBonuses;
     private final List<Button> turnActionButtons = new ArrayList<>();
+    private final EnumMap<CombatAbility, Button> abilityButtons = new EnumMap<>(CombatAbility.class);
 
     private CombatEngine engine;
     private CombatCanvasView canvas;
@@ -60,6 +65,7 @@ public final class CombatScreen {
         this.context = context;
         this.character = character;
         this.equipmentBonuses = equipmentBonuses;
+        this.progressionBonuses = new ProgressionEngine(character).getBonuses();
         resetEngine();
     }
 
@@ -74,6 +80,9 @@ public final class CombatScreen {
                         + signed(equipmentBonuses.getDefenseBonus())
                         + ", corpo a corpo " + signed(equipmentBonuses.getMeleeAttackBonus())
                         + ", distância " + signed(equipmentBonuses.getRangedAttackBonus())
+                        + "\nProgressão: defesa " + signed(progressionBonuses.getDefenseBonus())
+                        + ", corpo a corpo " + signed(progressionBonuses.getMeleeAttackBonus())
+                        + ", distância " + signed(progressionBonuses.getRangedAttackBonus())
         ));
 
         addTurnStatus(root);
@@ -173,12 +182,14 @@ public final class CombatScreen {
 
     private void addAbilityButton(LinearLayout card, CombatAbility ability, boolean primary) {
         String energy = ability.getEnergyCost() == 0 ? "" : " • " + ability.getEnergyCost() + " energia";
+        String lock = engine.isPlayerAbilityUnlocked(ability) ? "" : " • bloqueada";
         Button button = primary
-                ? UiKit.primaryButton(context, ability.getDisplayName() + energy)
-                : UiKit.secondaryButton(context, ability.getDisplayName() + energy);
+                ? UiKit.primaryButton(context, ability.getDisplayName() + energy + lock)
+                : UiKit.secondaryButton(context, ability.getDisplayName() + energy + lock);
         button.setContentDescription(ability.getDisplayName() + ". " + ability.getDescription());
         button.setOnClickListener(view -> apply(engine.performPlayerAbility(ability, selectedEnemyId)));
         turnActionButtons.add(button);
+        abilityButtons.put(ability, button);
         card.addView(button);
     }
 
@@ -269,6 +280,9 @@ public final class CombatScreen {
 
         boolean canAct = engine.getPhase() == CombatPhase.PLAYER_TURN && engine.getPlayerActions() > 0;
         for (Button button : turnActionButtons) setEnabled(button, canAct);
+        for (Map.Entry<CombatAbility, Button> entry : abilityButtons.entrySet()) {
+            setEnabled(entry.getValue(), canAct && engine.isPlayerAbilityUnlocked(entry.getKey()));
+        }
         setEnabled(endTurnButton, engine.getPhase() == CombatPhase.PLAYER_TURN && !engine.getPhase().isFinished());
         canvas.setSelectedUnitId(selectedEnemyId);
         canvas.invalidate();

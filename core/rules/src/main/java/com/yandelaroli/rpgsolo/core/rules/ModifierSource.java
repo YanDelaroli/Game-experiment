@@ -4,6 +4,7 @@ public enum ModifierSource {
     ATTRIBUTE("Atributo"),
     TRAINING("Treinamento"),
     EQUIPMENT("Equipamento"),
+    PROGRESSION("Progressão"),
     CONDITION("Condição");
 
     private final String displayName;

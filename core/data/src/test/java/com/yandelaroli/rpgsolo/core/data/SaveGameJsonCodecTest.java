@@ -36,6 +36,7 @@ import com.yandelaroli.rpgsolo.core.model.PoliticalConsequence;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
+import com.yandelaroli.rpgsolo.core.model.Specialization;
 import com.yandelaroli.rpgsolo.core.model.Talent;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 import com.yandelaroli.rpgsolo.core.model.WorldMemory;
@@ -100,6 +101,8 @@ public class SaveGameJsonCodecTest {
         assertEquals("legacy-hero", migrated.getCharacter().getId());
         assertEquals("Nara", migrated.getCharacter().getName());
         assertEquals(2, migrated.getCharacter().getLevel());
+        assertEquals(1, migrated.getCharacter().getUnspentSkillPoints());
+        assertEquals(0, migrated.getCharacter().getUnspentSpecializationPoints());
         assertEquals(new WorldPosition(7, 3), migrated.getPosition());
         assertEquals(new WorldPosition(7, 3), migrated.getExplorationProgress().getCurrentPosition());
         assertTrue(migrated.getExplorationProgress().hasVisited(new WorldPosition(7, 3)));
@@ -216,6 +219,24 @@ public class SaveGameJsonCodecTest {
     }
 
     @Test
+    public void migratesSchemaSevenWithRetroactiveProgressionPointsOnlyOnce() {
+        JsonObject legacy = JsonParser.parseString(LEGACY_V1_PAYLOAD).getAsJsonObject();
+        legacy.addProperty("schemaVersion", 7);
+        JsonObject character = legacy.getAsJsonObject("character");
+        character.addProperty("level", 10);
+        legacy.add("inventory", JsonParser.parseString("{\"quantities\":{},\"equipment\":{},\"discoveredItems\":[],\"history\":[]}"));
+
+        SaveGame migrated = codec.decode(legacy.toString());
+        String upgradedPayload = codec.encode(migrated);
+        SaveGame restoredAgain = codec.decode(upgradedPayload);
+
+        assertEquals(5, migrated.getCharacter().getUnspentSkillPoints());
+        assertEquals(2, migrated.getCharacter().getUnspentSpecializationPoints());
+        assertEquals(5, restoredAgain.getCharacter().getUnspentSkillPoints());
+        assertEquals(2, restoredAgain.getCharacter().getUnspentSpecializationPoints());
+    }
+
+    @Test
     public void roundTripPreservesCurrentSchemaExplorationData() {
         ExplorationProgress exploration = ExplorationProgress.initial(new WorldPosition(5, 4))
                 .arriveAt(new WorldPosition(6, 4), "lantern-bridge", 2, true)
@@ -225,7 +246,7 @@ public class SaveGameJsonCodecTest {
         String payload = codec.encode(original);
         SaveGame restored = codec.decode(payload);
 
-        assertEquals(7, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
+        assertEquals(8, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
         assertEquals(original.getSlotId(), restored.getSlotId());
         assertEquals(original.getCharacter().getName(), restored.getCharacter().getName());
         assertEquals(original.getPosition(), restored.getPosition());
@@ -235,6 +256,19 @@ public class SaveGameJsonCodecTest {
         assertEquals(original.getNpcRosterProgress(), restored.getNpcRosterProgress());
         assertEquals(original.getFactionProgress(), restored.getFactionProgress());
         assertEquals(original.getInventoryProgress(), restored.getInventoryProgress());
+        assertEquals(original.getCharacter().getTalents(), restored.getCharacter().getTalents());
+        assertEquals(
+                original.getCharacter().getSpecializations(),
+                restored.getCharacter().getSpecializations()
+        );
+        assertEquals(
+                original.getCharacter().getUnspentSkillPoints(),
+                restored.getCharacter().getUnspentSkillPoints()
+        );
+        assertEquals(
+                original.getCharacter().getUnspentSpecializationPoints(),
+                restored.getCharacter().getUnspentSpecializationPoints()
+        );
         assertEquals("exploration", restored.getLastScreen());
         assertEquals(1_000L, restored.getCreatedAtEpochMillis());
         assertEquals(2_000L, restored.getUpdatedAtEpochMillis());
@@ -266,10 +300,14 @@ public class SaveGameJsonCodecTest {
                 attributes,
                 EnumSet.of(Skill.MELEE, Skill.RANGED, Skill.SURVIVAL),
                 Talent.RESOURCEFUL,
+                EnumSet.of(Talent.RESOURCEFUL, Talent.TOUGH),
+                EnumSet.of(Specialization.WAYFINDER),
                 Flaw.NAIVE,
+                5,
+                25,
+                2,
+                0,
                 1,
-                0,
-                0,
                 0,
                 35,
                 12

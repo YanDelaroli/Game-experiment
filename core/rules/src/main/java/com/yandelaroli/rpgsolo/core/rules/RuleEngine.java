@@ -50,6 +50,14 @@ public final class RuleEngine {
                 equipment.getModifier() + equippedItemBonus
         ));
 
+        if (request.getProgressionBonus() != 0) {
+            modifiers.add(new RuleModifier(
+                    ModifierSource.PROGRESSION,
+                    "Especializações aprendidas",
+                    request.getProgressionBonus()
+            ));
+        }
+
         for (ActionCondition condition : request.getConditions()) {
             modifiers.add(new RuleModifier(
                     ModifierSource.CONDITION,
