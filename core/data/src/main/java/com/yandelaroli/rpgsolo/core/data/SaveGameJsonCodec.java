@@ -32,6 +32,9 @@ import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.PoliticalConsequence;
+import com.yandelaroli.rpgsolo.core.model.ProceduralContentType;
+import com.yandelaroli.rpgsolo.core.model.ProceduralProgress;
+import com.yandelaroli.rpgsolo.core.model.ProceduralRecord;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
@@ -54,7 +57,7 @@ import java.util.Set;
 
 final class SaveGameJsonCodec {
     private static final Gson GSON = new Gson();
-    private static final int SCHEMA_VERSION = 8;
+    private static final int SCHEMA_VERSION = 9;
     private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
@@ -71,6 +74,7 @@ final class SaveGameJsonCodec {
         root.add("npcRoster", encodeNpcRoster(saveGame.getNpcRosterProgress()));
         root.add("factions", encodeFactionProgress(saveGame.getFactionProgress()));
         root.add("inventory", encodeInventoryProgress(saveGame.getInventoryProgress()));
+        root.add("procedural", encodeProceduralProgress(saveGame.getProceduralProgress()));
         root.add("character", encodeCharacter(saveGame.getCharacter()));
         return GSON.toJson(root);
     }
@@ -83,6 +87,9 @@ final class SaveGameJsonCodec {
                 throw new SaveStorageException("Versão de save ainda não suportada: " + version);
             }
 
+            String slotId = required(root, "slotId").getAsString();
+            long createdAt = required(root, "createdAt").getAsLong();
+            long updatedAt = required(root, "updatedAt").getAsLong();
             JsonObject positionJson = required(root, "position").getAsJsonObject();
             WorldPosition position = decodePosition(positionJson);
             CharacterProfile character = decodeCharacter(
@@ -107,9 +114,16 @@ final class SaveGameJsonCodec {
             InventoryProgress inventoryProgress = version >= 7 && root.has("inventory")
                     ? decodeInventoryProgress(required(root, "inventory").getAsJsonObject())
                     : InventoryProgress.empty();
+            ProceduralProgress proceduralProgress = version >= 9
+                    ? decodeProceduralProgress(required(root, "procedural").getAsJsonObject())
+                    : ProceduralProgress.initial(SaveGame.deriveProceduralSeed(
+                            slotId,
+                            character.getId(),
+                            createdAt
+                    ));
 
             return new SaveGame(
-                    required(root, "slotId").getAsString(),
+                    slotId,
                     character,
                     position,
                     exploration,
@@ -118,9 +132,10 @@ final class SaveGameJsonCodec {
                     npcRoster,
                     factionProgress,
                     inventoryProgress,
+                    proceduralProgress,
                     optionalString(root, "lastScreen", "game"),
-                    required(root, "createdAt").getAsLong(),
-                    required(root, "updatedAt").getAsLong()
+                    createdAt,
+                    updatedAt
             );
         } catch (SaveStorageException error) {
             throw error;
@@ -685,6 +700,56 @@ final class SaveGameJsonCodec {
                 quantities,
                 equipment,
                 decodeStrings(required(json, "discoveredItems").getAsJsonArray()),
+                history
+        );
+    }
+
+    private JsonObject encodeProceduralProgress(ProceduralProgress progress) {
+        JsonObject json = new JsonObject();
+        json.addProperty("worldSeed", progress.getWorldSeed());
+        json.addProperty("nextSequence", progress.getNextSequence());
+        JsonArray history = new JsonArray();
+        for (ProceduralRecord record : progress.getHistory()) {
+            JsonObject recordJson = new JsonObject();
+            recordJson.addProperty("sequence", record.getSequence());
+            recordJson.addProperty("type", record.getType().name());
+            recordJson.addProperty("contentSeed", record.getContentSeed());
+            recordJson.addProperty("contentId", record.getContentId());
+            recordJson.addProperty("title", record.getTitle());
+            recordJson.addProperty("summary", record.getSummary());
+            JsonObject details = new JsonObject();
+            for (Map.Entry<String, String> entry : record.getDetails().entrySet()) {
+                details.addProperty(entry.getKey(), entry.getValue());
+            }
+            recordJson.add("details", details);
+            history.add(recordJson);
+        }
+        json.add("history", history);
+        return json;
+    }
+
+    private ProceduralProgress decodeProceduralProgress(JsonObject json) {
+        ArrayList<ProceduralRecord> history = new ArrayList<>();
+        for (JsonElement element : required(json, "history").getAsJsonArray()) {
+            JsonObject record = element.getAsJsonObject();
+            LinkedHashMap<String, String> details = new LinkedHashMap<>();
+            for (Map.Entry<String, JsonElement> entry
+                    : required(record, "details").getAsJsonObject().entrySet()) {
+                details.put(entry.getKey(), entry.getValue().getAsString());
+            }
+            history.add(new ProceduralRecord(
+                    required(record, "sequence").getAsInt(),
+                    ProceduralContentType.valueOf(required(record, "type").getAsString()),
+                    required(record, "contentSeed").getAsLong(),
+                    required(record, "contentId").getAsString(),
+                    required(record, "title").getAsString(),
+                    required(record, "summary").getAsString(),
+                    details
+            ));
+        }
+        return ProceduralProgress.restore(
+                required(json, "worldSeed").getAsLong(),
+                required(json, "nextSequence").getAsInt(),
                 history
         );
     }

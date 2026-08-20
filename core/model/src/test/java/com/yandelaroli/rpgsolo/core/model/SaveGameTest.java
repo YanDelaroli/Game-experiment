@@ -153,4 +153,27 @@ public class SaveGameTest {
         assertEquals("sword", updated.getInventoryProgress()
                 .findEquippedItem(EquipmentSlot.MAIN_HAND).orElseThrow());
     }
+
+    @Test
+    public void proceduralProgressSurvivesEveryOtherSaveUpdate() {
+        SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
+        ProceduralRecord record = new ProceduralRecord(
+                1,
+                ProceduralContentType.NAME,
+                77L,
+                "name-77",
+                "Mirawyn Pedralume",
+                "Um nome original de prova.",
+                java.util.Collections.singletonMap("Bioma", "Fronteira")
+        );
+        ProceduralProgress procedural = ProceduralProgress.initial(123L).append(record);
+
+        SaveGame updated = original.withProceduralProgress(procedural)
+                .withPosition(new WorldPosition(6, 4))
+                .withInventoryProgress(original.getInventoryProgress())
+                .withCharacter(original.getCharacter());
+
+        assertEquals(procedural, updated.getProceduralProgress());
+        assertEquals("procedural", original.withProceduralProgress(procedural).getLastScreen());
+    }
 }

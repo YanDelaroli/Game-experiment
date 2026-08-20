@@ -2,7 +2,7 @@
 
 Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 10 concluídos**. A progressão completa está funcional com conteúdo de prova; a campanha original só será criada no Módulo 14.
+> Estado atual: **Módulos 1 a 11 concluídos**. A geração procedural secundária está funcional e reproduzível; a campanha original só será criada no Módulo 14.
 
 ## O que já funciona
 
@@ -60,7 +60,13 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - bônus de especialização aplicados à vida, energia, defesa, ataques e testes de ação;
 - habilidades avançadas liberadas por Medicina ou especialização e bloqueadas na arena antes do aprendizado;
 - tela própria para receber XP de prova, distribuir pontos, comparar caminhos e inspecionar habilidades;
-- save `schemaVersion = 8`, compatível com os schemas 1, 2, 3, 4, 5, 6 e 7;
+- gerador offline de nomes, inimigos, tesouros, pequenos eventos, missões secundárias e encontros aleatórios;
+- seed própria por jornada, derivação determinística por sequência e reprodução exata para o mesmo contexto;
+- quatro biomas de prova e escala de ameaças, recompensas e dificuldades pelo nível atual do personagem;
+- inimigos com estatísticas e comportamento, missões com complicação e solução alternativa e encontros com terreno;
+- histórico procedural persistente limitado aos 30 registros mais recentes sem reiniciar o contador global;
+- oficina própria para escolher o bioma, gerar cada categoria ou criar uma amostra completa;
+- save `schemaVersion = 9`, compatível com os schemas 1 a 8;
 - cena 2D em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -84,6 +90,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:faction` | reputações, conflitos, missões exclusivas e consequências políticas |
 | `:core:inventory` | catálogo, pilhas, carga, equipamentos, consumíveis e modificadores |
 | `:core:progression` | distribuição de pontos, especializações, bônus e habilidades liberadas |
+| `:core:procedural` | seed, gerador determinístico, contexto, conteúdo secundário e sequência |
 | `:core:data` | serialização e persistência SQLite |
 | `:core:ui` | componentes visuais compartilhados e avatar 2D |
 | `:feature:menu` | menu principal |
@@ -98,6 +105,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:feature:faction` | equilíbrio de poder, alianças, missões e histórico político |
 | `:feature:inventory` | catálogo, carga, slots, uso de itens e histórico do inventário |
 | `:feature:progression` | experiência de prova, distribuição, requisitos e resumo de habilidades |
+| `:feature:procedural` | seleção de bioma, geração, resultado detalhado e histórico persistente |
 
 Mais detalhes estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). O escopo completo e a ordem dos próximos incrementos estão em [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -112,7 +120,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:procedural:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:data:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -133,8 +141,8 @@ Depois do build, a ausência da permissão de rede também pode ser conferida co
 ./scripts/verify-offline-apk.sh
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 10** no menu para testar personagem, progressão distribuível, regras, combate, exploração, narrativa, memória do mundo, NPCs, facções, inventário, SQLite e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 11** no menu para testar personagem, progressão distribuível, regras, combate, exploração, narrativa, memória do mundo, NPCs, facções, inventário, geração procedural, SQLite e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md), [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md), [docs/MODULE_08_ACCEPTANCE.md](docs/MODULE_08_ACCEPTANCE.md), [docs/MODULE_09_ACCEPTANCE.md](docs/MODULE_09_ACCEPTANCE.md) e [docs/MODULE_10_ACCEPTANCE.md](docs/MODULE_10_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md), [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md), [docs/MODULE_08_ACCEPTANCE.md](docs/MODULE_08_ACCEPTANCE.md), [docs/MODULE_09_ACCEPTANCE.md](docs/MODULE_09_ACCEPTANCE.md), [docs/MODULE_10_ACCEPTANCE.md](docs/MODULE_10_ACCEPTANCE.md) e [docs/MODULE_11_ACCEPTANCE.md](docs/MODULE_11_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.

@@ -26,6 +26,7 @@ public final class GameScreen {
         void onOpenFactions();
         void onOpenInventory();
         void onOpenProgression();
+        void onOpenProcedural();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -128,6 +129,10 @@ public final class GameScreen {
         Button progressionButton = UiKit.primaryButton(context, "Evoluir personagem");
         progressionButton.setOnClickListener(view -> listener.onOpenProgression());
         root.addView(progressionButton);
+
+        Button proceduralButton = UiKit.primaryButton(context, "Abrir oficina procedural");
+        proceduralButton.setOnClickListener(view -> listener.onOpenProcedural());
+        root.addView(proceduralButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());

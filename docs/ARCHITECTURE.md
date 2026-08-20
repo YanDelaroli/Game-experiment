@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 10
+# Arquitetura dos Módulos 1 a 11
 
 ## Princípios
 
@@ -13,6 +13,7 @@
 - **Política independente:** `:core:faction` é Java puro; reputações, missões exclusivas e conflitos não alteram silenciosamente relações pessoais.
 - **Posse separada do conteúdo:** `:core:inventory` é Java puro; o save guarda estado e identificadores, enquanto peso, raridade, efeito e descrição pertencem ao catálogo.
 - **Progressão validada:** `:core:progression` é Java puro; distribui moedas de evolução, valida pré-requisitos e deriva bônus e habilidades sem depender da interface.
+- **Procedural reproduzível:** `:core:procedural` é Java puro; a seed, a sequência, o tipo, o nível e o bioma determinam todo conteúdo secundário sem consultar relógio ou rede.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -34,6 +35,7 @@ flowchart TD
     factionFeature[":feature:faction"]
     inventoryFeature[":feature:inventory"]
     progressionFeature[":feature:progression"]
+    proceduralFeature[":feature:procedural"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
@@ -45,6 +47,7 @@ flowchart TD
     faction[":core:faction"]
     inventory[":core:inventory"]
     progression[":core:progression"]
+    procedural[":core:procedural"]
     model[":core:model"]
 
     app --> menu
@@ -59,7 +62,9 @@ flowchart TD
     app --> factionFeature
     app --> inventoryFeature
     app --> progressionFeature
+    app --> proceduralFeature
     app --> progression
+    app --> procedural
     app --> data
     app --> rules
     menu --> ui
@@ -100,6 +105,10 @@ flowchart TD
     progressionFeature --> progression
     progressionFeature --> ui
     progression --> model
+    proceduralFeature --> procedural
+    proceduralFeature --> ui
+    proceduralFeature --> model
+    procedural --> model
     rules --> model
     ui --> model
     data --> model
@@ -209,16 +218,28 @@ O catálogo não é serializado. Assim, a campanha futura poderá associar recom
 
 Os botões de XP são um laboratório enquanto missões e recompensas de campanha não existem. Surto rúnico e Palavra de comando já são registrados como habilidades liberadas e seus caminhos aplicam bônus passivos; suas ações próprias serão conectadas ao conteúdo que as utilizar, sem acoplar a progressão a uma campanha prematura.
 
+## Fluxo da geração procedural
+
+1. `SaveGame` guarda uma seed do mundo, a próxima sequência e no máximo 30 `ProceduralRecord` completos.
+2. `ProceduralEngine` mistura a seed, a sequência e o tipo de conteúdo com constantes fixas; cada chamada recebe uma seed de conteúdo independente.
+3. `ProceduralGenerator` usa um xorshift64* interno e somente tabelas locais para combinar o contexto de nível e bioma.
+4. O gerador produz uma estrutura genérica validada com identificador, título, resumo e detalhes jogáveis. Existem rotas próprias para nome, inimigo, tesouro, pequeno evento, missão secundária e encontro aleatório.
+5. O inimigo recebe nível, vida, defesa, ataque, dano e comportamento; a missão recebe contratante, objetivo, local, complicação, recompensa e solução alternativa.
+6. `ProceduralScreen` permite escolher um dos quatro biomas, gerar um tipo ou uma amostra dos seis e consultar o histórico. Cada geração devolve o novo progresso para o autosave.
+7. Ao exceder 30 registros, somente o mais antigo é descartado. `nextSequence` continua crescendo, por isso reabrir o jogo ou cortar o histórico não repete conteúdo já consumido.
+
+O mesmo `worldSeed`, sequência, tipo, nível e bioma sempre produz o mesmo resultado. Mudar qualquer uma dessas entradas cria outra combinação sem depender de `java.util.Random`, data, internet ou estado global. Os textos são ganchos originais de laboratório: não criam atos, facções definitivas nem fatos canônicos antes do Módulo 14.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações, política e inventário ainda vazios; a progressão nasce no próprio personagem.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações, política e inventário ainda vazios, além da seed procedural derivada da jornada; a progressão nasce no próprio personagem.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
 4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 8`. O leitor continua aceitando os schemas 1 a 7: cria os estados ausentes de cada módulo e preserva todos os dados anteriores. Na primeira leitura de um personagem antigo, o codec concede os pontos de habilidade e especialização correspondentes ao nível já alcançado; ao regravar como schema 8, esses saldos passam a ser explícitos e não são duplicados. Talentos, especializações e as duas novas moedas são persistidos no personagem. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam todas as migrações em cada execução da CI.
+O JSON possui `schemaVersion = 9`. O leitor continua aceitando os schemas 1 a 8: cria os estados ausentes de cada módulo e preserva todos os dados anteriores. Na primeira leitura de um personagem anterior ao schema 8, o codec concede os pontos de habilidade e especialização correspondentes ao nível já alcançado; ao regravar, esses saldos passam a ser explícitos e não são duplicados. Para qualquer schema 1 a 8, a migração deriva uma seed procedural estável do slot, personagem e data original, inicia a sequência em 1 e não inventa histórico. Após a gravação em schema 9, seed, sequência, conteúdo e detalhes ficam explícitos. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros conectados ao combate. Os eventos, itens e experiência ainda são concedidos por laboratórios, não por missões da campanha. A geração procedural de conteúdo secundário pertence ao Módulo 11. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma futura regra explícita. Os eventos, itens e experiência ainda são concedidos por laboratórios, não por missões da campanha. A expansão do banco offline pertence ao Módulo 12. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.
