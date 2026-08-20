@@ -3,6 +3,7 @@ package com.yandelaroli.rpgsolo.feature.campaign;
 import android.content.Context;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -13,6 +14,9 @@ import com.yandelaroli.rpgsolo.core.campaign.CampaignRegion;
 import com.yandelaroli.rpgsolo.core.campaign.CampaignResult;
 import com.yandelaroli.rpgsolo.core.campaign.OriginalCampaignFactory;
 import com.yandelaroli.rpgsolo.core.faction.FactionDemoFactory;
+import com.yandelaroli.rpgsolo.core.media.FantasyArt;
+import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
+import com.yandelaroli.rpgsolo.core.media.SoundCue;
 import com.yandelaroli.rpgsolo.core.model.CompanionStatus;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
@@ -72,8 +76,10 @@ public final class CampaignScreen {
 
         root.addView(UiKit.title(context, OriginalCampaignFactory.TITLE));
         root.addView(UiKit.subtitle(context, "Campanha principal • quatro atos • cinco finais"));
+        addCampaignArt(root);
         addWorldCard(root);
         addLegacyCard(root);
+        addCompanionPortraits(root);
         addStoryCard(root);
         addFeedbackCard(root);
         addChoicesCard(root);
@@ -86,6 +92,26 @@ public final class CampaignScreen {
         refresh();
         listener.onSaveChanged(engine.getSaveGame());
         return scroll;
+    }
+
+    private void addCampaignArt(LinearLayout root) {
+        ImageView image = new ImageView(context);
+        image.setImageResource(FantasyArt.campaignHeaderResource());
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setContentDescription(
+                "Farol de Âmbar diante da Fronteira e do Véu fraturado"
+        );
+        image.setBackground(UiKit.tintedBackground(
+                context, UiKit.surfaceColor(context), UiKit.primaryDarkColor(context), 14
+        ));
+        image.setClipToOutline(true);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                UiKit.dp(context, 180)
+        );
+        params.setMargins(0, 0, 0, UiKit.dp(context, 8));
+        image.setLayoutParams(params);
+        root.addView(image);
     }
 
     private void addWorldCard(LinearLayout root) {
@@ -111,6 +137,31 @@ public final class CampaignScreen {
         LinearLayout card = UiKit.card(context);
         card.addView(UiKit.sectionTitle(context, "O mundo se lembra"));
         card.addView(UiKit.body(context, engine.getLegacyContextSummary()));
+        root.addView(card);
+    }
+
+    private void addCompanionPortraits(LinearLayout root) {
+        LinearLayout card = UiKit.card(context);
+        card.addView(UiKit.sectionTitle(context, "Companheiros da Fronteira"));
+        ImageView portraits = new ImageView(context);
+        portraits.setImageResource(FantasyArt.companionsAtlasResource());
+        portraits.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        portraits.setContentDescription(
+                "Retratos de Brann Varo, Maelis Venn e Vesper Tal"
+        );
+        portraits.setBackground(UiKit.tintedBackground(
+                context, UiKit.surfaceAltColor(context), UiKit.primaryDarkColor(context), 10
+        ));
+        portraits.setClipToOutline(true);
+        portraits.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                UiKit.dp(context, 166)
+        ));
+        card.addView(portraits);
+        card.addView(UiKit.muted(
+                context,
+                "Brann, Maelis e Vesper possuem objetivos e lealdades próprios."
+        ));
         root.addView(card);
     }
 
@@ -199,6 +250,10 @@ public final class CampaignScreen {
                 !result.isAccepted() || failedCheck
                         ? UiKit.dangerColor(context)
                         : UiKit.successColor(context)
+        );
+        FantasyAudio.play(
+                context,
+                !result.isAccepted() || failedCheck ? SoundCue.FAILURE : SoundCue.DECISION
         );
         if (result.isAccepted()) listener.onSaveChanged(result.getSaveGame());
         refresh();

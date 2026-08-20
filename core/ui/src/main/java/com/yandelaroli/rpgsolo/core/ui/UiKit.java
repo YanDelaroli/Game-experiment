@@ -231,6 +231,14 @@ public final class UiKit {
         return UiPreferences.read(context).isHighContrast() ? Color.rgb(89, 222, 137) : COLOR_SUCCESS;
     }
 
+    public static boolean isReducedMotion(Context context) {
+        return UiPreferences.read(context).isReducedMotion();
+    }
+
+    public static boolean isAudioEnabled(Context context) {
+        return UiPreferences.read(context).isAudioEnabled();
+    }
+
     private static int primaryButtonTextColor(Context context) {
         return UiPreferences.read(context).isHighContrast() ? Color.BLACK : Color.rgb(31, 28, 22);
     }

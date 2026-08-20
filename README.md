@@ -1,8 +1,8 @@
 # RPG Solo Offline
 
-Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
+Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 14 concluídos**. A campanha original está jogável e persistente; arte, áudio e polimento 2.5D permanecem reservados ao Módulo 15.
+> Estado atual: **Módulos 1 a 15 concluídos**. A campanha original está jogável com apresentação isométrica, arte e áudio offline; a matriz final de regressão permanece reservada ao Módulo 16.
 
 ## O que já funciona
 
@@ -13,12 +13,12 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - testes de ação com d20, seis dificuldades e quatro resultados possíveis;
 - modificadores transparentes de atributo, treinamento, equipamento e condições acumuláveis;
 - rolador livre de d4, d6, d8, d10, d12 e d20;
-- arena 2D por turnos com duas ações por rodada e seleção de alvo por toque;
+- arena 2.5D isométrica por turnos com duas ações por rodada e seleção de alvo por toque;
 - movimento em grade, ataques corpo a corpo e à distância e cinco habilidades;
 - sangramento, veneno e atordoamento, com duração e efeitos por turno;
 - dois inimigos com IA para atacar, disparar ou avançar conforme a distância;
 - vitória, derrota, reinício da arena e registro legível das ações;
-- mapa 2D de 12 por 8 células com quatro regiões e seis tipos de terreno;
+- mapa isométrico de 12 por 8 células com quatro regiões e seis tipos de terreno;
 - cidades, masmorras, ruínas e pontos de interesse descobertos durante a viagem;
 - terreno intransponível, tempo de viagem e eventos aleatórios específicos de cada região;
 - inspeção por toque, histórico de viagem e progresso da exploração persistido no save;
@@ -81,11 +81,17 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - acampamento reorganizado em Jornada, Mundo e relações, Personagem e Sistema;
 - diário unificado de missões da campanha, narrativas, mundiais e políticas, preservando escopos independentes;
 - filtros para missões ativas, resolvidas e bloqueadas, com contagens e desfechos legíveis;
-- preferências offline de texto padrão, grande ou muito grande e paleta de alto contraste;
+- preferências offline de texto padrão, grande ou muito grande, alto contraste, áudio e movimento reduzido;
 - títulos identificados como cabeçalhos, alvos de toque de pelo menos 48 dp e controles direcionais descritos;
 - mapas, avatar e arena com resumos textuais atualizados para leitores de tela;
-- preferências visuais independentes do slot, sem alterar o payload schema 10 nem o SQLite v2;
-- cena 2D em `Canvas` com movimento por grade;
+- preferências visuais e sonoras independentes do slot, sem alterar o payload schema 10 nem o SQLite v2;
+- projeção isométrica 2:1 compartilhada e testada para desenho e seleção por toque;
+- sprites 2.5D originais do aventureiro, saqueador e Rastejante do Brejo, com fallback geométrico;
+- cenário do Farol de Âmbar e retratos de Brann, Maelis e Vesper integrados ao menu e à campanha;
+- acampamento, mapa e arena com profundidade, sombras, névoa e animações sutis desativáveis;
+- trilha ambiente procedural em Ogg Vorbis e seis efeitos PCM originais, reproduzidos totalmente offline;
+- pacote de mídia validado automaticamente e limitado a aproximadamente 314 KB;
+- cena isométrica em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
 - save local em SQLite, autosave da posição e restauração após reiniciar o app;
@@ -113,12 +119,13 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:campaign` | conteúdo original, quatro atos e orquestração de narrativa, mundo, NPCs e facções |
 | `:core:data` | codec versionado, schema SQLite, migração, projeções e inspeção de integridade |
 | `:core:ui` | componentes visuais, preferências de acessibilidade e avatar 2D |
+| `:core:media` | projeção isométrica, catálogo de arte, música e efeitos offline |
 | `:feature:menu` | menu principal |
 | `:feature:character` | criação e ficha do personagem |
-| `:feature:game` | primeira cena 2D navegável |
+| `:feature:game` | acampamento isométrico navegável |
 | `:feature:rules` | laboratório interativo do sistema de regras |
-| `:feature:combat` | arena 2D e controles do combate por turnos |
-| `:feature:exploration` | mapa 2D, inspeção, viagem e registro de descobertas |
+| `:feature:combat` | arena isométrica e controles do combate por turnos |
+| `:feature:exploration` | mapa isométrico, inspeção, viagem e registro de descobertas |
 | `:feature:narrative` | diálogos ramificados, testes sociais, missão e finais de prova |
 | `:feature:world` | laboratório, inspeção de fatos e histórico do mundo |
 | `:feature:npc` | elenco, perfis, decisões e histórico das relações |
@@ -128,7 +135,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:feature:procedural` | seleção de bioma, geração, resultado detalhado e histórico persistente |
 | `:feature:storage` | inspeção somente leitura do banco offline e de seus índices |
 | `:feature:journal` | diário consolidado, filtros, estados e desfechos de missões |
-| `:feature:settings` | tamanho de texto, alto contraste e prévia das preferências locais |
+| `:feature:settings` | texto, contraste, áudio, movimento reduzido e prévia local |
 | `:feature:campaign` | campanha principal, escolhas, missões, consequências e finais |
 
 Mais detalhes estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). O escopo completo e a ordem dos próximos incrementos estão em [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -144,7 +151,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:procedural:test :core:journal:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:campaign:test :core:data:testDebugUnitTest :core:ui:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:procedural:test :core:journal:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:campaign:test :core:data:testDebugUnitTest :core:ui:testDebugUnitTest :core:media:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -165,8 +172,14 @@ Depois do build, a ausência da permissão de rede também pode ser conferida co
 ./scripts/verify-offline-apk.sh
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 14** no menu para testar personagem, progressão distribuível, regras, combate, exploração, campanha, narrativa, memória do mundo, NPCs, facções, inventário, geração procedural, diário consolidado, acessibilidade, SQLite v2 e configuração offline no aparelho.
+O orçamento, os formatos e as durações do pacote de mídia podem ser conferidos sem Android:
+
+```bash
+python3 ./scripts/verify-media-assets.py
+```
+
+O próprio jogo oferece **Verificar os Módulos 1 a 15** no menu para testar personagem, progressão, regras, combate, exploração, campanha, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_14_ACCEPTANCE.md](docs/MODULE_14_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_15_ACCEPTANCE.md](docs/MODULE_15_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.

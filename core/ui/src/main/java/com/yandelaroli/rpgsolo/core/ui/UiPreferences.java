@@ -5,11 +5,13 @@ import android.content.SharedPreferences;
 
 import java.util.Objects;
 
-/** Armazena apenas preferências visuais; não participa do slot nem da campanha. */
+/** Armazena preferências locais de apresentação; não participa do slot nem da campanha. */
 public final class UiPreferences {
     private static final String FILE_NAME = "interface_preferences";
     private static final String KEY_TEXT_SCALE = "text_scale";
     private static final String KEY_HIGH_CONTRAST = "high_contrast";
+    private static final String KEY_AUDIO_ENABLED = "audio_enabled";
+    private static final String KEY_REDUCED_MOTION = "reduced_motion";
 
     private final SharedPreferences preferences;
 
@@ -27,7 +29,9 @@ public final class UiPreferences {
                         KEY_TEXT_SCALE,
                         UiAccessibilitySettings.TextScale.STANDARD.name()
                 ),
-                preferences.getBoolean(KEY_HIGH_CONTRAST, false)
+                preferences.getBoolean(KEY_HIGH_CONTRAST, false),
+                preferences.getBoolean(KEY_AUDIO_ENABLED, true),
+                preferences.getBoolean(KEY_REDUCED_MOTION, false)
         );
     }
 
@@ -36,6 +40,8 @@ public final class UiPreferences {
         preferences.edit()
                 .putString(KEY_TEXT_SCALE, settings.getTextScale().name())
                 .putBoolean(KEY_HIGH_CONTRAST, settings.isHighContrast())
+                .putBoolean(KEY_AUDIO_ENABLED, settings.isAudioEnabled())
+                .putBoolean(KEY_REDUCED_MOTION, settings.isReducedMotion())
                 .apply();
     }
 

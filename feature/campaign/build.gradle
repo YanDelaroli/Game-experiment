@@ -23,5 +23,6 @@ dependencies {
     implementation project(':core:campaign')
     implementation project(':core:faction')
     implementation project(':core:npc')
+    implementation project(':core:media')
     implementation project(':core:ui')
 }

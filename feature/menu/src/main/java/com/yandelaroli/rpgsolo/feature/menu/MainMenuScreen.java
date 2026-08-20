@@ -4,11 +4,13 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
+import com.yandelaroli.rpgsolo.core.media.FantasyArt;
 
 public final class MainMenuScreen {
     public interface Listener {
@@ -25,20 +27,39 @@ public final class MainMenuScreen {
         ScrollView scroll = UiKit.scrollScreen(context);
         LinearLayout root = UiKit.verticalContainer(context);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(UiKit.spacer(context, 52));
+        root.addView(UiKit.spacer(context, 10));
+
+        ImageView campaignArt = new ImageView(context);
+        campaignArt.setImageResource(FantasyArt.campaignHeaderResource());
+        campaignArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        campaignArt.setAdjustViewBounds(false);
+        campaignArt.setContentDescription(
+                "A Fronteira do Véu vista do Farol de Âmbar em perspectiva isométrica"
+        );
+        campaignArt.setBackground(UiKit.tintedBackground(
+                context, UiKit.surfaceColor(context), UiKit.primaryDarkColor(context), 14
+        ));
+        campaignArt.setClipToOutline(true);
+        LinearLayout.LayoutParams artParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                UiKit.dp(context, 190)
+        );
+        artParams.setMargins(0, 0, 0, UiKit.dp(context, 12));
+        campaignArt.setLayoutParams(artParams);
+        root.addView(campaignArt);
 
         TextView emblem = UiKit.title(context, "✦");
         emblem.setTextSize(UiKit.scaledSp(context, 52));
         emblem.setTextColor(UiKit.primaryColor(context));
         root.addView(emblem);
         root.addView(UiKit.title(context, "RPG SOLO OFFLINE"));
-        root.addView(UiKit.subtitle(context, "Protótipo modular • Entrega 14"));
+        root.addView(UiKit.subtitle(context, "O Véu de Cinzas • Entrega 15"));
 
         LinearLayout statusCard = UiKit.card(context);
         statusCard.addView(UiKit.sectionTitle(context, hasSave ? "Jornada encontrada" : "Nenhuma jornada iniciada"));
         statusCard.addView(UiKit.body(context, hasSave
                 ? saveSummary
-                : "Crie um personagem e teste a base 2D totalmente sem internet."));
+                : "Crie um personagem e explore a base 2.5D totalmente sem internet."));
         root.addView(statusCard);
 
         Button continueButton = UiKit.primaryButton(context, "Continuar");
@@ -55,7 +76,7 @@ public final class MainMenuScreen {
         settingsButton.setOnClickListener(view -> listener.onOpenInterfaceSettings());
         root.addView(settingsButton);
 
-        Button checkButton = UiKit.secondaryButton(context, "Verificar os Módulos 1 a 14");
+        Button checkButton = UiKit.secondaryButton(context, "Verificar os Módulos 1 a 15");
         checkButton.setOnClickListener(view -> listener.onRunModuleChecks());
         root.addView(checkButton);
 

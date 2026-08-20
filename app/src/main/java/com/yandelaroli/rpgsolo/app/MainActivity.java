@@ -62,6 +62,9 @@ import com.yandelaroli.rpgsolo.core.model.Specialization;
 import com.yandelaroli.rpgsolo.core.model.Talent;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 import com.yandelaroli.rpgsolo.core.model.WorldMemory;
+import com.yandelaroli.rpgsolo.core.media.FantasyArt;
+import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
+import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckRequest;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckResult;
 import com.yandelaroli.rpgsolo.core.rules.ActionCondition;
@@ -138,6 +141,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         uiPreferences = new UiPreferences(this);
+        FantasyAudio.preload(this);
         updateSystemBarColors();
         repository = new SQLiteSaveGameRepository(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -668,6 +672,7 @@ public final class MainActivity extends Activity {
                     @Override
                     public void onSettingsChanged(UiAccessibilitySettings settings) {
                         uiPreferences.save(settings);
+                        FantasyAudio.setEnabled(MainActivity.this, settings.isAudioEnabled());
                         updateSystemBarColors();
                         showInterfaceSettings(settingsReturnToGame);
                     }
@@ -739,6 +744,26 @@ public final class MainActivity extends Activity {
                 "Modo offline",
                 offlineManifest,
                 offlineManifest ? "O aplicativo não declara permissão de internet." : "A permissão de internet foi encontrada."
+        ));
+
+        IsometricProjection presentation = IsometricProjection.fit(12, 8, 360f, 260f, 24f);
+        boolean isometricRoundTrip = presentation.cellAt(
+                presentation.centerX(7, 5), presentation.centerY(7, 5)
+        ).map(cell -> cell.getColumn() == 7 && cell.getRow() == 5).orElse(false);
+        UiAccessibilitySettings migratedMediaSettings = UiAccessibilitySettings.restore(
+                UiAccessibilitySettings.TextScale.STANDARD.name(), false
+        );
+        boolean presentationPassed = isometricRoundTrip
+                && FantasyArt.verifyPack(this)
+                && FantasyAudio.verifyPack(this)
+                && migratedMediaSettings.isAudioEnabled()
+                && !migratedMediaSettings.isReducedMotion();
+        results.add(new ModuleCheckScreen.Result(
+                "Arte, áudio e projeção 2.5D",
+                presentationPassed,
+                presentationPassed
+                        ? "Sprites, retratos, cenário, trilha, efeitos, projeção isométrica e padrões de acessibilidade estão disponíveis offline."
+                        : "Um recurso do pacote visual/sonoro ou a projeção isométrica não pôde ser validado."
         ));
 
         CharacterProfile sample;
@@ -1261,9 +1286,9 @@ public final class MainActivity extends Activity {
         }
 
         results.add(new ModuleCheckScreen.Result(
-                "Navegação e cenas 2D",
+                "Navegação e cenas 2.5D",
                 true,
-                "Menu, criação, acampamento, ficha, regras, combate, exploração, campanha, narrativa de teste, diário, memória, NPCs, facções, inventário, progressão, oficina procedural, banco, acessibilidade e autoverificação estão registrados na navegação."
+                "Menu ilustrado, acampamento e mapas isométricos, ficha, regras, combate, exploração, campanha, diário, memória, NPCs, facções, inventário, progressão, banco, acessibilidade e autoverificação estão registrados na navegação."
         ));
         return results;
     }
@@ -1401,7 +1426,14 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        FantasyAudio.onForeground(this, uiPreferences.load().isAudioEnabled());
+    }
+
+    @Override
     protected void onPause() {
+        FantasyAudio.onBackground();
         super.onPause();
         if (activeSave != null) {
             SaveGame snapshot = activeSave;
@@ -1411,6 +1443,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        FantasyAudio.release();
         mainHandler.removeCallbacksAndMessages(null);
         storageExecutor.execute(repository::close);
         storageExecutor.shutdown();
