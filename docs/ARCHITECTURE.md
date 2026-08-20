@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 11
+# Arquitetura dos Módulos 1 a 12
 
 ## Princípios
 
@@ -14,6 +14,7 @@
 - **Posse separada do conteúdo:** `:core:inventory` é Java puro; o save guarda estado e identificadores, enquanto peso, raridade, efeito e descrição pertencem ao catálogo.
 - **Progressão validada:** `:core:progression` é Java puro; distribui moedas de evolução, valida pré-requisitos e deriva bônus e habilidades sem depender da interface.
 - **Procedural reproduzível:** `:core:procedural` é Java puro; a seed, a sequência, o tipo, o nível e o bioma determinam todo conteúdo secundário sem consultar relógio ou rede.
+- **Persistência aditiva:** `:core:data` conserva o JSON versionado como fonte canônica e deriva índices SQLite descartáveis; migrar o banco nunca exige apagar ou reescrever saves.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -36,6 +37,7 @@ flowchart TD
     inventoryFeature[":feature:inventory"]
     progressionFeature[":feature:progression"]
     proceduralFeature[":feature:procedural"]
+    storageFeature[":feature:storage"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
@@ -63,6 +65,7 @@ flowchart TD
     app --> inventoryFeature
     app --> progressionFeature
     app --> proceduralFeature
+    app --> storageFeature
     app --> progression
     app --> procedural
     app --> data
@@ -108,6 +111,8 @@ flowchart TD
     proceduralFeature --> procedural
     proceduralFeature --> ui
     proceduralFeature --> model
+    storageFeature --> data
+    storageFeature --> ui
     procedural --> model
     rules --> model
     ui --> model
@@ -234,12 +239,16 @@ O mesmo `worldSeed`, sequência, tipo, nível e bioma sempre produz o mesmo resu
 
 1. A criação valida o personagem por `CharacterBuilder`.
 2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações, política e inventário ainda vazios, além da seed procedural derivada da jornada; a progressão nasce no próprio personagem.
-3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado e o grava em uma transação SQLite.
+3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado, deriva as projeções e grava ambos na mesma transação SQLite.
 4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
 O JSON possui `schemaVersion = 9`. O leitor continua aceitando os schemas 1 a 8: cria os estados ausentes de cada módulo e preserva todos os dados anteriores. Na primeira leitura de um personagem anterior ao schema 8, o codec concede os pontos de habilidade e especialização correspondentes ao nível já alcançado; ao regravar, esses saldos passam a ser explícitos e não são duplicados. Para qualquer schema 1 a 8, a migração deriva uma seed procedural estável do slot, personagem e data original, inicia a sequência em 1 e não inventa histórico. Após a gravação em schema 9, seed, sequência, conteúdo e detalhes ficam explícitos. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
 
+O arquivo SQLite passa da versão 1 para a versão 2 por uma migração exclusivamente aditiva. `game_saves` permanece intacta e continua sendo a única fonte necessária para restaurar uma jornada. As novas tabelas indexam personagem, itens, slots equipados, fatos do mundo, NPCs, missões, facções e eventos/decisões. `save_projection_index` associa a projeção ao `updated_at` do payload e à versão do projetor. Se um índice estiver ausente ou antigo, o repositório decodifica o payload e o reconstrói; uma falha em um slot corrompido não bloqueia os demais.
+
+Salvar usa uma única transação: substitui o payload, limpa as linhas derivadas, insere a nova fotografia e só então marca a projeção como atual. Chaves estrangeiras com `ON DELETE CASCADE` removem todas as linhas do slot ao apagar uma jornada. `StorageScreen` executa uma inspeção somente leitura, compara as contagens reais às esperadas e permite validar a migração no próprio aparelho.
+
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma futura regra explícita. Os eventos, itens e experiência ainda são concedidos por laboratórios, não por missões da campanha. A expansão do banco offline pertence ao Módulo 12. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma futura regra explícita. Os eventos, itens e experiência ainda são concedidos por laboratórios, não por missões da campanha. A consolidação geral das interfaces pertence ao Módulo 13. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.
