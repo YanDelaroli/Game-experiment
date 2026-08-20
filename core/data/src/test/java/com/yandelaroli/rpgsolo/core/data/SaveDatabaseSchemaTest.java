@@ -16,7 +16,7 @@ public class SaveDatabaseSchemaTest {
         String sql = String.join("\n", statements).toLowerCase();
 
         assertEquals(2, SaveDatabaseSchema.DATABASE_VERSION);
-        assertEquals(1, SaveDatabaseSchema.PROJECTION_VERSION);
+        assertEquals(2, SaveDatabaseSchema.PROJECTION_VERSION);
         assertTrue(sql.contains("create table if not exists save_projection_index"));
         assertTrue(sql.contains("create table if not exists save_characters"));
         assertTrue(sql.contains("create table if not exists save_inventory_items"));

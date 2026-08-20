@@ -29,6 +29,7 @@ import java.util.Set;
 /** Converte o estado imutável do jogo em linhas relacionais determinísticas e reconstruíveis. */
 public final class SaveProjectionFactory {
     public static final String DOMAIN_NARRATIVE = "NARRATIVE";
+    public static final String DOMAIN_CAMPAIGN = "CAMPAIGN";
     public static final String DOMAIN_WORLD = "WORLD";
     public static final String DOMAIN_NPC = "NPC";
     public static final String DOMAIN_FACTION = "FACTION";
@@ -201,6 +202,10 @@ public final class SaveProjectionFactory {
                 saveGame.getNarrativeProgress().getQuests().entrySet()) {
             rows.add(quest("NARRATIVE", entry.getKey(), entry.getValue()));
         }
+        for (Map.Entry<String, QuestProgress> entry :
+                saveGame.getCampaignProgress().getQuests().entrySet()) {
+            rows.add(quest("CAMPAIGN", entry.getKey(), entry.getValue()));
+        }
         for (Map.Entry<String, QuestProgress> entry : saveGame.getWorldMemory().getQuests().entrySet()) {
             rows.add(quest("WORLD", entry.getKey(), entry.getValue()));
         }
@@ -242,6 +247,17 @@ public final class SaveProjectionFactory {
                     "CHOICE",
                     decisionId,
                     "Escolha narrativa registrada."
+            ));
+        }
+        List<String> campaignDecisions = saveGame.getCampaignProgress().getDecisionIds();
+        for (int index = 0; index < campaignDecisions.size(); index++) {
+            String decisionId = campaignDecisions.get(index);
+            rows.add(new SaveProjection.HistoryRow(
+                    DOMAIN_CAMPAIGN,
+                    index + 1,
+                    "CHOICE",
+                    decisionId,
+                    "Escolha da campanha principal registrada."
             ));
         }
         for (WorldMemoryEvent event : saveGame.getWorldMemory().getHistory()) {

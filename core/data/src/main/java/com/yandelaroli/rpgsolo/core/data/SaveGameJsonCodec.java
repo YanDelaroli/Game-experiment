@@ -57,7 +57,7 @@ import java.util.Set;
 
 final class SaveGameJsonCodec {
     private static final Gson GSON = new Gson();
-    private static final int SCHEMA_VERSION = 9;
+    private static final int SCHEMA_VERSION = 10;
     private static final int OLDEST_SUPPORTED_SCHEMA_VERSION = 1;
 
     String encode(SaveGame saveGame) {
@@ -70,6 +70,7 @@ final class SaveGameJsonCodec {
         root.add("position", encodePosition(saveGame.getPosition()));
         root.add("exploration", encodeExploration(saveGame.getExplorationProgress()));
         root.add("narrative", encodeNarrative(saveGame.getNarrativeProgress()));
+        root.add("campaign", encodeNarrative(saveGame.getCampaignProgress()));
         root.add("worldMemory", encodeWorldMemory(saveGame.getWorldMemory()));
         root.add("npcRoster", encodeNpcRoster(saveGame.getNpcRosterProgress()));
         root.add("factions", encodeFactionProgress(saveGame.getFactionProgress()));
@@ -102,6 +103,9 @@ final class SaveGameJsonCodec {
             NarrativeProgress narrative = version >= 3 && root.has("narrative")
                     ? decodeNarrative(required(root, "narrative").getAsJsonObject())
                     : NarrativeProgress.empty();
+            NarrativeProgress campaign = version >= 10 && root.has("campaign")
+                    ? decodeNarrative(required(root, "campaign").getAsJsonObject())
+                    : NarrativeProgress.empty();
             WorldMemory worldMemory = version >= 4 && root.has("worldMemory")
                     ? decodeWorldMemory(required(root, "worldMemory").getAsJsonObject())
                     : WorldMemory.empty();
@@ -128,6 +132,7 @@ final class SaveGameJsonCodec {
                     position,
                     exploration,
                     narrative,
+                    campaign,
                     worldMemory,
                     npcRoster,
                     factionProgress,

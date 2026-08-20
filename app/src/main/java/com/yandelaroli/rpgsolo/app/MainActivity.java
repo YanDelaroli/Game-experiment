@@ -21,6 +21,9 @@ import com.yandelaroli.rpgsolo.core.combat.CombatAbility;
 import com.yandelaroli.rpgsolo.core.combat.CombatCommandResult;
 import com.yandelaroli.rpgsolo.core.combat.CombatEngine;
 import com.yandelaroli.rpgsolo.core.combat.CombatScenarioFactory;
+import com.yandelaroli.rpgsolo.core.campaign.CampaignEngine;
+import com.yandelaroli.rpgsolo.core.campaign.CampaignResult;
+import com.yandelaroli.rpgsolo.core.campaign.OriginalCampaignFactory;
 import com.yandelaroli.rpgsolo.core.exploration.ExplorationEngine;
 import com.yandelaroli.rpgsolo.core.exploration.ExplorationWorldFactory;
 import com.yandelaroli.rpgsolo.core.exploration.TravelResult;
@@ -88,6 +91,7 @@ import com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryUpdate;
 import com.yandelaroli.rpgsolo.feature.character.CharacterCreationScreen;
 import com.yandelaroli.rpgsolo.feature.character.CharacterSheetScreen;
+import com.yandelaroli.rpgsolo.feature.campaign.CampaignScreen;
 import com.yandelaroli.rpgsolo.feature.combat.CombatScreen;
 import com.yandelaroli.rpgsolo.feature.exploration.ExplorationScreen;
 import com.yandelaroli.rpgsolo.feature.faction.FactionScreen;
@@ -115,7 +119,7 @@ import java.util.function.Supplier;
 
 public final class MainActivity extends Activity {
     private enum Screen {
-        MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE,
+        MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, CAMPAIGN, NARRATIVE,
         WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, PROGRESSION, PROCEDURAL, STORAGE,
         JOURNAL, SETTINGS, CHECKS
     }
@@ -170,6 +174,12 @@ public final class MainActivity extends Activity {
                                             ? "final " + activeSave.getNarrativeProgress().getEndingId()
                                             : activeSave.getNarrativeProgress().getDecisionIds().size() + " decisões")
                                     : "\nNarrativa: não iniciada")
+                                + (activeSave.getCampaignProgress().isStarted()
+                                    ? "\nCampanha: "
+                                        + (activeSave.getCampaignProgress().isComplete()
+                                            ? "final " + activeSave.getCampaignProgress().getEndingId()
+                                            : activeSave.getCampaignProgress().getDecisionIds().size() + " decisões")
+                                    : "\nCampanha: não iniciada")
                                 + "\nMemória do mundo: " + activeSave.getWorldMemory().getFactCount()
                                 + " fatos • " + activeSave.getWorldMemory().getHistory().size() + " eventos"
                                 + "\nCompanheiros: "
@@ -298,6 +308,11 @@ public final class MainActivity extends Activity {
             @Override
             public void onOpenExploration() {
                 showExploration();
+            }
+
+            @Override
+            public void onOpenCampaign() {
+                showCampaign();
             }
 
             @Override
@@ -444,6 +459,26 @@ public final class MainActivity extends Activity {
                     @Override
                     public void onProgressChanged(NarrativeProgress progress) {
                         activeSave = activeSave.withNarrativeProgress(progress);
+                        scheduleAutosave();
+                    }
+
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+                }
+        ));
+    }
+
+    private void showCampaign() {
+        if (activeSave == null) return;
+        currentScreen = Screen.CAMPAIGN;
+        navigationToken++;
+        displayScreen(CampaignScreen.create(
+                this,
+                activeSave,
+                new CampaignScreen.Listener() {
+                    @Override
+                    public void onSaveChanged(SaveGame saveGame) {
+                        activeSave = saveGame;
                         scheduleAutosave();
                     }
 
@@ -662,7 +697,7 @@ public final class MainActivity extends Activity {
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem, sua progressão, as posições, as descobertas, a narrativa, a memória do mundo, as relações com NPCs, a política, o inventário e o histórico procedural deste aparelho.")
+                .setMessage("Esta ação remove o personagem, sua progressão, as posições, as descobertas, a campanha, a narrativa de teste, a memória do mundo, as relações com NPCs, a política, o inventário e o histórico procedural deste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -1112,14 +1147,44 @@ public final class MainActivity extends Activity {
                 .withInventoryProgress(inventoryProgress)
                 .withProceduralProgress(proceduralProgress);
 
+        CampaignEngine campaignEngine = new CampaignEngine(testSave, sides -> 20);
+        List<CampaignResult> campaignResults = new ArrayList<>();
+        campaignResults.add(campaignEngine.choose(OriginalCampaignFactory.RALLY_IARA_CHOICE_ID));
+        campaignResults.add(campaignEngine.choose(OriginalCampaignFactory.RECRUIT_BRANN_CHOICE_ID));
+        campaignResults.add(campaignEngine.choose(OriginalCampaignFactory.SUPPORT_CONCORD_CHOICE_ID));
+        campaignResults.add(campaignEngine.choose(OriginalCampaignFactory.CONCORD_PARLEY_CHOICE_ID));
+        campaignResults.add(campaignEngine.choose(OriginalCampaignFactory.END_GUARD_CHOICE_ID));
+        testSave = campaignEngine.getSaveGame();
+        boolean campaignPassed = campaignResults.stream().allMatch(CampaignResult::isAccepted)
+                && campaignEngine.getStory().getScenes().size() == 13
+                && campaignEngine.getStory().getEndings().size() == 5
+                && campaignEngine.getProgress().getEndingId().equals(OriginalCampaignFactory.GUARD_ENDING_ID)
+                && campaignEngine.getProgress().getQuestProgress(OriginalCampaignFactory.QUEST_HEART_ID)
+                    .getStatus() == QuestStatus.COMPLETED
+                && testSave.getWorldMemory().findImportantDecision(OriginalCampaignFactory.FINAL_DECISION_ID)
+                    .isPresent()
+                && testSave.getFactionProgress().requireMissionStatus(
+                    OriginalCampaignFactory.CONCORD_MISSION_ID
+                ) == FactionMissionStatus.COMPLETED;
+        results.add(new ModuleCheckScreen.Result(
+                "Campanha original completa",
+                campaignPassed,
+                campaignPassed
+                        ? "Quatro atos, três missões, companheiro, facção, memória compartilhada e um dos cinco finais foram resolvidos."
+                        : "A rota determinística da campanha não preservou todos os sistemas ou não alcançou o final esperado."
+        ));
+
         QuestJournal questJournal = new QuestJournalAssembler().assemble(testSave);
         UiAccessibilitySettings defaultInterface = UiAccessibilitySettings.defaults();
         UiAccessibilitySettings accessibleInterface = defaultInterface
                 .withTextScale(UiAccessibilitySettings.TextScale.EXTRA_LARGE)
                 .withHighContrast(true);
-        boolean interfacePassed = questJournal.getTotalCount() >= 3
+        boolean interfacePassed = questJournal.getTotalCount() >= 6
                 && questJournal.getEntries().stream().anyMatch(
                     entry -> entry.getScope() == QuestJournalScope.NARRATIVE
+                )
+                && questJournal.getEntries().stream().anyMatch(
+                    entry -> entry.getScope() == QuestJournalScope.CAMPAIGN
                 )
                 && questJournal.getEntries().stream().anyMatch(
                     entry -> entry.getScope() == QuestJournalScope.WORLD
@@ -1145,7 +1210,7 @@ public final class MainActivity extends Activity {
             Optional<SaveGame> restored = repository.findById(testSlot);
             boolean storagePassed = storageReport.isHealthy()
                     && storageReport.getDatabaseVersion() == 2
-                    && storageReport.getProjectionVersion() == 1
+                    && storageReport.getProjectionVersion() == 2
                     && storageReport.getRecordCount(OfflineStorageReport.CHARACTERS) == 1
                     && storageReport.getRecordCount(OfflineStorageReport.INVENTORY_ITEMS) > 0
                     && storageReport.getRecordCount(OfflineStorageReport.WORLD_FACTS) > 0
@@ -1156,7 +1221,7 @@ public final class MainActivity extends Activity {
                     "Banco offline v2",
                     storagePassed,
                     storagePassed
-                            ? "Payload schema 9 e índices de personagem, inventário, mundo, NPCs, missões e decisões estão coerentes."
+                            ? "Payload schema 10 e projeções v2 de personagem, inventário, mundo, NPCs, campanha, missões e decisões estão coerentes."
                             : "A projeção relacional não corresponde integralmente ao save canônico."
             ));
             boolean roundTripPassed = restored.isPresent()
@@ -1164,11 +1229,12 @@ public final class MainActivity extends Activity {
                     && restored.get().getPosition().equals(new WorldPosition(7, 2))
                     && restored.get().getExplorationProgress().equals(exploration.getProgress())
                     && restored.get().getNarrativeProgress().equals(narrative.getProgress())
-                    && restored.get().getWorldMemory().equals(worldMemory)
-                    && restored.get().getNpcRosterProgress().equals(npcProgress)
-                    && restored.get().getFactionProgress().equals(factionProgress)
-                    && restored.get().getInventoryProgress().equals(inventoryProgress)
-                    && restored.get().getProceduralProgress().equals(proceduralProgress)
+                    && restored.get().getCampaignProgress().equals(campaignEngine.getProgress())
+                    && restored.get().getWorldMemory().equals(testSave.getWorldMemory())
+                    && restored.get().getNpcRosterProgress().equals(testSave.getNpcRosterProgress())
+                    && restored.get().getFactionProgress().equals(testSave.getFactionProgress())
+                    && restored.get().getInventoryProgress().equals(testSave.getInventoryProgress())
+                    && restored.get().getProceduralProgress().equals(testSave.getProceduralProgress())
                     && restored.get().getCharacter().getTalents()
                         .equals(progressedCharacter.getTalents())
                     && restored.get().getCharacter().getTrainedSkills()
@@ -1184,7 +1250,7 @@ public final class MainActivity extends Activity {
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Personagem, progressão, exploração, narrativa, memória, NPCs, política, inventário e histórico procedural foram restaurados no banco local."
+                    roundTripPassed ? "Personagem, progressão, exploração, campanha, narrativa de teste, memória, NPCs, política, inventário e histórico procedural foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -1197,7 +1263,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cenas 2D",
                 true,
-                "Menu, criação, acampamento, ficha, regras, combate, exploração, narrativa, diário, memória, NPCs, facções, inventário, progressão, oficina procedural, banco, acessibilidade e autoverificação estão registrados na navegação."
+                "Menu, criação, acampamento, ficha, regras, combate, exploração, campanha, narrativa de teste, diário, memória, NPCs, facções, inventário, progressão, oficina procedural, banco, acessibilidade e autoverificação estão registrados na navegação."
         ));
         return results;
     }
@@ -1310,6 +1376,7 @@ public final class MainActivity extends Activity {
             case RULES:
             case COMBAT:
             case EXPLORATION:
+            case CAMPAIGN:
             case NARRATIVE:
             case WORLD_MEMORY:
             case NPCS:

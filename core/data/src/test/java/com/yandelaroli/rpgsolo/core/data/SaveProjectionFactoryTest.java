@@ -64,9 +64,9 @@ public class SaveProjectionFactoryTest {
         assertEquals(1, projection.getEquipment().size());
         assertEquals(12, projection.getWorldFacts().size());
         assertEquals(2, projection.getNpcs().size());
-        assertEquals(3, projection.getQuests().size());
+        assertEquals(4, projection.getQuests().size());
         assertEquals(2, projection.getFactions().size());
-        assertEquals(11, projection.getHistory().size());
+        assertEquals(13, projection.getHistory().size());
 
         SaveProjection.NpcRow worldOnlyNpc = projection.getNpcs().stream()
                 .filter(row -> row.getNpcId().equals("watcher-iara"))
@@ -87,12 +87,15 @@ public class SaveProjectionFactoryTest {
                 row -> row.getScope().equals("NARRATIVE") && row.getOutcomeId().equals("evidence")
         ));
         assertTrue(projection.getQuests().stream().anyMatch(
+                row -> row.getScope().equals("CAMPAIGN") && row.getStatus().equals("ACTIVE")
+        ));
+        assertTrue(projection.getQuests().stream().anyMatch(
                 row -> row.getScope().equals("WORLD") && row.getStatus().equals("COMPLETED")
         ));
         assertTrue(projection.getQuests().stream().anyMatch(
                 row -> row.getScope().equals("FACTION") && row.getStatus().equals("COMPLETED")
         ));
-        assertEquals(6, projection.getHistory().stream().map(SaveProjection.HistoryRow::getDomain)
+        assertEquals(7, projection.getHistory().stream().map(SaveProjection.HistoryRow::getDomain)
                 .distinct().count());
     }
 
@@ -153,6 +156,7 @@ public class SaveProjectionFactoryTest {
                 new WorldPosition(5, 4),
                 exploration,
                 narrative(),
+                campaign(),
                 world(),
                 npcs(),
                 factions(),
@@ -187,6 +191,19 @@ public class SaveProjectionFactoryTest {
                 Arrays.asList("inspect-seal", "present-proof"),
                 quests,
                 "accord"
+        );
+    }
+
+    private NarrativeProgress campaign() {
+        LinkedHashMap<String, QuestProgress> quests = new LinkedHashMap<>();
+        quests.put("campaign-heart", QuestProgress.active());
+        return NarrativeProgress.restore(
+                "campaign-veil-of-ashes",
+                "campaign-broken-heart",
+                new LinkedHashSet<>(),
+                Arrays.asList("campaign-recruit-maelis", "campaign-support-league"),
+                quests,
+                ""
         );
     }
 

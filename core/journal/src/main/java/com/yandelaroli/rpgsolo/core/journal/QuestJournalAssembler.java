@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-/** Reúne missões dos três domínios sem misturar identificadores ou alterar o save. */
+/** Reúne missões dos quatro domínios sem misturar identificadores ou alterar o save. */
 public final class QuestJournalAssembler {
     public QuestJournal assemble(SaveGame saveGame) {
         Objects.requireNonNull(saveGame, "O save é obrigatório.");
@@ -25,6 +25,15 @@ public final class QuestJournalAssembler {
                     entry.getKey(),
                     entry.getValue(),
                     narrativeContext(saveGame)
+            ));
+        }
+        for (Map.Entry<String, QuestProgress> entry :
+                saveGame.getCampaignProgress().getQuests().entrySet()) {
+            entries.add(fromQuest(
+                    QuestJournalScope.CAMPAIGN,
+                    entry.getKey(),
+                    entry.getValue(),
+                    campaignContext(saveGame)
             ));
         }
         for (Map.Entry<String, QuestProgress> entry : saveGame.getWorldMemory().getQuests().entrySet()) {
@@ -97,6 +106,13 @@ public final class QuestJournalAssembler {
         return storyId.isEmpty()
                 ? "Missão vinculada ao motor narrativo"
                 : "História: " + humanize(storyId);
+    }
+
+    private String campaignContext(SaveGame saveGame) {
+        String storyId = saveGame.getCampaignProgress().getStoryId();
+        return storyId.isEmpty()
+                ? "Missão vinculada à campanha principal"
+                : "Campanha: " + humanize(storyId);
     }
 
     public static String humanize(String identifier) {

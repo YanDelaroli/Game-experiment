@@ -33,11 +33,11 @@ public class QuestJournalAssemblerTest {
     private final QuestJournalAssembler assembler = new QuestJournalAssembler();
 
     @Test
-    public void combinesNarrativeWorldAndFactionMissionsWithoutIdentifierCollisions() {
+    public void combinesCampaignNarrativeWorldAndFactionMissionsWithoutIdentifierCollisions() {
         QuestJournal journal = assembler.assemble(richSave());
 
-        assertEquals(9, journal.getTotalCount());
-        assertEquals(3, journal.getActionableCount());
+        assertEquals(10, journal.getTotalCount());
+        assertEquals(4, journal.getActionableCount());
         assertEquals(5, journal.getResolvedCount());
         assertEquals(1, journal.getLockedCount());
         assertEquals(2, journal.getEntries().stream()
@@ -46,6 +46,10 @@ public class QuestJournalAssemblerTest {
         assertTrue(journal.getEntries().stream().anyMatch(
                 entry -> entry.getQuestId().equals("bridge-crisis")
                         && entry.getScope() == QuestJournalScope.NARRATIVE
+        ));
+        assertTrue(journal.getEntries().stream().anyMatch(
+                entry -> entry.getQuestId().equals("campaign-heart-of-the-veil")
+                        && entry.getScope() == QuestJournalScope.CAMPAIGN
         ));
         assertTrue(journal.getEntries().stream().anyMatch(
                 entry -> entry.getQuestId().equals("bridge-crisis")
@@ -85,7 +89,7 @@ public class QuestJournalAssemblerTest {
     public void filtersReturnImmutableIndependentViews() {
         QuestJournal journal = assembler.assemble(richSave());
 
-        assertEquals(3, journal.filter(QuestJournalFilter.ACTIONABLE).size());
+        assertEquals(4, journal.filter(QuestJournalFilter.ACTIONABLE).size());
         assertEquals(5, journal.filter(QuestJournalFilter.RESOLVED).size());
         assertEquals(1, journal.filter(QuestJournalFilter.LOCKED).size());
         assertThrows(
@@ -145,6 +149,17 @@ public class QuestJournalAssemblerTest {
                 ""
         );
 
+        LinkedHashMap<String, QuestProgress> campaignQuests = new LinkedHashMap<>();
+        campaignQuests.put("campaign-heart-of-the-veil", QuestProgress.active());
+        NarrativeProgress campaign = NarrativeProgress.restore(
+                "campaign-veil-of-ashes",
+                "campaign-broken-heart",
+                new LinkedHashSet<>(),
+                Collections.singletonList("campaign-support-league"),
+                campaignQuests,
+                ""
+        );
+
         LinkedHashMap<String, QuestProgress> worldQuests = new LinkedHashMap<>();
         worldQuests.put("bridge-crisis", QuestProgress.failed("bridge-fell"));
         WorldMemory world = WorldMemory.restore(
@@ -177,6 +192,7 @@ public class QuestJournalAssemblerTest {
                 new WorldPosition(5, 4),
                 ExplorationProgress.initial(new WorldPosition(5, 4)),
                 narrative,
+                campaign,
                 world,
                 NpcRosterProgress.empty(),
                 factions,

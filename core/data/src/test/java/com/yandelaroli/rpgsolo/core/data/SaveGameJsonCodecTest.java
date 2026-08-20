@@ -272,6 +272,21 @@ public class SaveGameJsonCodecTest {
     }
 
     @Test
+    public void migratesSchemaNineIntoEmptyCampaignWithoutLosingExistingProgress() {
+        SaveGame current = saveWithAllProgress();
+        JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
+        legacy.addProperty("schemaVersion", 9);
+        legacy.remove("campaign");
+
+        SaveGame migrated = codec.decode(legacy.toString());
+
+        assertFalse(migrated.getCampaignProgress().isStarted());
+        assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
+        assertEquals(current.getWorldMemory(), migrated.getWorldMemory());
+        assertEquals(current.getProceduralProgress(), migrated.getProceduralProgress());
+    }
+
+    @Test
     public void roundTripPreservesCurrentSchemaExplorationData() {
         ExplorationProgress exploration = ExplorationProgress.initial(new WorldPosition(5, 4))
                 .arriveAt(new WorldPosition(6, 4), "lantern-bridge", 2, true)
@@ -281,12 +296,13 @@ public class SaveGameJsonCodecTest {
         String payload = codec.encode(original);
         SaveGame restored = codec.decode(payload);
 
-        assertEquals(9, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
+        assertEquals(10, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
         assertEquals(original.getSlotId(), restored.getSlotId());
         assertEquals(original.getCharacter().getName(), restored.getCharacter().getName());
         assertEquals(original.getPosition(), restored.getPosition());
         assertEquals(exploration, restored.getExplorationProgress());
         assertEquals(original.getNarrativeProgress(), restored.getNarrativeProgress());
+        assertEquals(original.getCampaignProgress(), restored.getCampaignProgress());
         assertEquals(original.getWorldMemory(), restored.getWorldMemory());
         assertEquals(original.getNpcRosterProgress(), restored.getNpcRosterProgress());
         assertEquals(original.getFactionProgress(), restored.getFactionProgress());
@@ -363,6 +379,19 @@ public class SaveGameJsonCodecTest {
         );
     }
 
+    private NarrativeProgress campaignProgress() {
+        LinkedHashMap<String, QuestProgress> quests = new LinkedHashMap<>();
+        quests.put("campaign-heart-of-the-veil", QuestProgress.active());
+        return NarrativeProgress.restore(
+                "campaign-veil-of-ashes",
+                "campaign-broken-heart",
+                new LinkedHashSet<>(Collections.singletonList("campaign-alliance-league")),
+                Arrays.asList("campaign-recruit-maelis", "campaign-support-league"),
+                quests,
+                ""
+        );
+    }
+
     private SaveGame saveWithAllProgress() {
         ExplorationProgress exploration = ExplorationProgress.initial(new WorldPosition(5, 4))
                 .arriveAt(new WorldPosition(6, 4), "lantern-bridge", 2, true);
@@ -376,6 +405,7 @@ public class SaveGameJsonCodecTest {
                 new WorldPosition(5, 4),
                 exploration,
                 narrativeProgress(),
+                campaignProgress(),
                 worldMemory(),
                 npcRosterProgress(),
                 factionProgress(),

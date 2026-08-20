@@ -56,6 +56,23 @@ public class SaveGameTest {
     }
 
     @Test
+    public void campaignProgressIsIndependentAndSurvivesEveryOtherSaveUpdate() {
+        SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
+        NarrativeProgress lab = NarrativeProgress.started("demo", "opening");
+        NarrativeProgress campaign = NarrativeProgress.started("campaign", "act-one");
+
+        SaveGame updated = original.withNarrativeProgress(lab)
+                .withCampaignProgress(campaign)
+                .withPosition(new WorldPosition(6, 4))
+                .withWorldMemory(original.getWorldMemory())
+                .withProceduralProgress(original.getProceduralProgress());
+
+        assertEquals(lab, updated.getNarrativeProgress());
+        assertEquals(campaign, updated.getCampaignProgress());
+        assertEquals("procedural", updated.getLastScreen());
+    }
+
+    @Test
     public void worldMemorySurvivesEveryOtherSaveUpdate() {
         SaveGame original = SaveGame.newGame(CharacterBuilderTest.validBuilder().build());
         WorldMemory memory = WorldMemory.restore(

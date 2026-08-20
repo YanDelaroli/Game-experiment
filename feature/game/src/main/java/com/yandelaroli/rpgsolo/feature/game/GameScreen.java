@@ -20,6 +20,7 @@ public final class GameScreen {
         void onOpenRules();
         void onOpenCombat();
         void onOpenExploration();
+        void onOpenCampaign();
         void onOpenNarrative();
         void onOpenWorldMemory();
         void onOpenNpcs();
@@ -112,7 +113,16 @@ public final class GameScreen {
         explorationButton.setOnClickListener(view -> listener.onOpenExploration());
         journeyCard.addView(explorationButton);
 
-        Button narrativeButton = UiKit.primaryButton(context, "Iniciar o ensaio narrativo");
+        String campaignLabel = saveGame.getCampaignProgress().isStarted()
+                ? saveGame.getCampaignProgress().isComplete()
+                    ? "Rever final de O Véu de Cinzas"
+                    : "Continuar campanha: O Véu de Cinzas"
+                : "Iniciar campanha: O Véu de Cinzas";
+        Button campaignButton = UiKit.primaryButton(context, campaignLabel);
+        campaignButton.setOnClickListener(view -> listener.onOpenCampaign());
+        journeyCard.addView(campaignButton);
+
+        Button narrativeButton = UiKit.secondaryButton(context, "Abrir ensaio narrativo de teste");
         narrativeButton.setOnClickListener(view -> listener.onOpenNarrative());
         journeyCard.addView(narrativeButton);
 

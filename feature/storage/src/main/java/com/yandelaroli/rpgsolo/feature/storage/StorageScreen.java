@@ -64,7 +64,7 @@ public final class StorageScreen {
                 context,
                 "SQLite v" + report.getDatabaseVersion() +
                         " • projeção v" + report.getProjectionVersion() +
-                        "\nPayload canônico: schema 9, compatível com schemas 1 a 8" +
+                        "\nPayload canônico: schema 10, compatível com schemas 1 a 9" +
                         "\nSlot: " + report.getSlotId()
         ));
         root.addView(versionCard);
