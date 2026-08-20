@@ -17,6 +17,8 @@ import com.yandelaroli.rpgsolo.core.exploration.ExplorationWorldFactory;
 import com.yandelaroli.rpgsolo.core.exploration.RegionDefinition;
 import com.yandelaroli.rpgsolo.core.exploration.TravelEvent;
 import com.yandelaroli.rpgsolo.core.exploration.TravelResult;
+import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
+import com.yandelaroli.rpgsolo.core.media.SoundCue;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
@@ -67,7 +69,7 @@ public final class ExplorationScreen {
         LinearLayout root = UiKit.verticalContainer(context);
         root.setPadding(UiKit.dp(context, 12), UiKit.dp(context, 12), UiKit.dp(context, 12), UiKit.dp(context, 28));
         root.addView(UiKit.title(context, "Mapa da Fronteira"));
-        root.addView(UiKit.subtitle(context, character.getName() + " • Exploração 2D • Módulo 4"));
+        root.addView(UiKit.subtitle(context, character.getName() + " • Exploração 2.5D isométrica"));
 
         addStatus(root);
         addMap(root);
@@ -225,6 +227,12 @@ public final class ExplorationScreen {
             eventText.setText("Nenhum evento ocorreu nesta etapa.");
             eventText.setTextColor(UiKit.mutedColor(context));
         }
+        FantasyAudio.play(
+                context,
+                !result.isAccepted()
+                        ? SoundCue.FAILURE
+                        : event.isPresent() ? SoundCue.DECISION : SoundCue.STEP
+        );
         refresh();
     }
 

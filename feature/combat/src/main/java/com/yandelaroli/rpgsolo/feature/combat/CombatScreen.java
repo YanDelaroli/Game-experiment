@@ -19,6 +19,8 @@ import com.yandelaroli.rpgsolo.core.combat.CombatTeam;
 import com.yandelaroli.rpgsolo.core.combat.CombatUnit;
 import com.yandelaroli.rpgsolo.core.combat.GridPosition;
 import com.yandelaroli.rpgsolo.core.inventory.InventoryBonuses;
+import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
+import com.yandelaroli.rpgsolo.core.media.SoundCue;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.progression.ProgressionBonuses;
 import com.yandelaroli.rpgsolo.core.progression.ProgressionEngine;
@@ -76,7 +78,7 @@ public final class CombatScreen {
         root.addView(UiKit.title(context, "Arena de treinamento"));
         root.addView(UiKit.subtitle(
                 context,
-                "Combate tático 2D • equipamento: defesa "
+                "Combate tático 2.5D isométrico • equipamento: defesa "
                         + signed(equipmentBonuses.getDefenseBonus())
                         + ", corpo a corpo " + signed(equipmentBonuses.getMeleeAttackBonus())
                         + ", distância " + signed(equipmentBonuses.getRangedAttackBonus())
@@ -146,7 +148,7 @@ public final class CombatScreen {
         controls.setGravity(Gravity.CENTER_HORIZONTAL);
 
         Button up = directionButton("▲");
-        up.setOnClickListener(view -> apply(engine.movePlayer(0, -1)));
+        up.setOnClickListener(view -> apply(engine.movePlayer(0, -1), SoundCue.STEP));
         controls.addView(up);
 
         LinearLayout middle = new LinearLayout(context);
@@ -154,9 +156,9 @@ public final class CombatScreen {
         Button left = directionButton("◀");
         Button down = directionButton("▼");
         Button right = directionButton("▶");
-        left.setOnClickListener(view -> apply(engine.movePlayer(-1, 0)));
-        down.setOnClickListener(view -> apply(engine.movePlayer(0, 1)));
-        right.setOnClickListener(view -> apply(engine.movePlayer(1, 0)));
+        left.setOnClickListener(view -> apply(engine.movePlayer(-1, 0), SoundCue.STEP));
+        down.setOnClickListener(view -> apply(engine.movePlayer(0, 1), SoundCue.STEP));
+        right.setOnClickListener(view -> apply(engine.movePlayer(1, 0), SoundCue.STEP));
         middle.addView(left);
         middle.addView(down);
         middle.addView(right);
@@ -175,7 +177,7 @@ public final class CombatScreen {
         addAbilityButton(card, CombatAbility.FIRST_AID, false);
 
         endTurnButton = UiKit.primaryButton(context, "Encerrar turno e executar IA");
-        endTurnButton.setOnClickListener(view -> apply(engine.endPlayerTurn()));
+        endTurnButton.setOnClickListener(view -> apply(engine.endPlayerTurn(), SoundCue.DECISION));
         card.addView(endTurnButton);
         root.addView(card);
     }
@@ -187,7 +189,10 @@ public final class CombatScreen {
                 ? UiKit.primaryButton(context, ability.getDisplayName() + energy + lock)
                 : UiKit.secondaryButton(context, ability.getDisplayName() + energy + lock);
         button.setContentDescription(ability.getDisplayName() + ". " + ability.getDescription());
-        button.setOnClickListener(view -> apply(engine.performPlayerAbility(ability, selectedEnemyId)));
+        button.setOnClickListener(view -> apply(
+                engine.performPlayerAbility(ability, selectedEnemyId),
+                cueFor(ability)
+        ));
         turnActionButtons.add(button);
         abilityButtons.put(ability, button);
         card.addView(button);
@@ -234,12 +239,28 @@ public final class CombatScreen {
         refresh();
     }
 
-    private void apply(CombatCommandResult result) {
+    private void apply(CombatCommandResult result, SoundCue cue) {
         feedbackText.setText(result.getMessage());
         feedbackText.setTextColor(
                 result.isAccepted() ? UiKit.textColor(context) : UiKit.dangerColor(context)
         );
+        FantasyAudio.play(context, result.isAccepted() ? cue : SoundCue.FAILURE);
+        canvas.showActionFeedback(result.isAccepted());
         refresh();
+    }
+
+    private SoundCue cueFor(CombatAbility ability) {
+        switch (ability) {
+            case MELEE_STRIKE:
+            case RENDING_BLOW:
+                return SoundCue.MELEE;
+            case RANGED_SHOT:
+            case CONCUSSIVE_SHOT:
+                return SoundCue.RANGED;
+            case FIRST_AID:
+            default:
+                return SoundCue.MAGIC;
+        }
     }
 
     private void refresh() {

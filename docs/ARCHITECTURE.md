@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 14
+# Arquitetura dos Módulos 1 a 15
 
 ## Princípios
 
@@ -17,6 +17,7 @@
 - **Procedural reproduzível:** `:core:procedural` é Java puro; a seed, a sequência, o tipo, o nível e o bioma determinam todo conteúdo secundário sem consultar relógio ou rede.
 - **Persistência aditiva:** `:core:data` conserva o JSON versionado como fonte canônica e deriva índices SQLite descartáveis; migrar o banco nunca exige apagar ou reescrever saves.
 - **Interface inclusiva:** `:core:ui` aplica texto escalável, alto contraste, cabeçalhos semânticos e alvos de toque mínimos sem misturar preferências visuais com a jornada.
+- **Mídia isolada:** `:core:media` concentra projeção isométrica, arte e áudio; regras e saves não conhecem bitmaps, reprodução ou animação.
 - **Diário sem acoplamento:** `:core:journal` projeta missões da campanha, narrativas, mundiais e políticas em uma consulta comum, preservando identificadores e estados por escopo.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
@@ -45,6 +46,7 @@ flowchart TD
     journalFeature[":feature:journal"]
     settingsFeature[":feature:settings"]
     ui[":core:ui"]
+    media[":core:media"]
     data[":core:data"]
     rules[":core:rules"]
     combat[":core:combat"]
@@ -77,20 +79,24 @@ flowchart TD
     app --> storageFeature
     app --> journalFeature
     app --> settingsFeature
+    app --> media
     app --> progression
     app --> procedural
     app --> data
     app --> rules
     menu --> ui
+    menu --> media
     character --> ui
     character --> model
     character --> progression
     game --> ui
     game --> model
+    game --> media
     rulesFeature --> ui
     rulesFeature --> rules
     combatFeature --> combat
     combatFeature --> ui
+    combatFeature --> media
     combatFeature --> progression
     combat --> rules
     combat --> inventory
@@ -98,12 +104,14 @@ flowchart TD
     combat --> model
     explorationFeature --> exploration
     explorationFeature --> ui
+    explorationFeature --> media
     exploration --> rules
     exploration --> model
     narrativeFeature --> narrative
     narrativeFeature --> ui
     campaignFeature --> campaign
     campaignFeature --> ui
+    campaignFeature --> media
     campaign --> narrative
     campaign --> world
     campaign --> npc
@@ -161,7 +169,7 @@ A interface usa `RandomDiceRoller`; os testes injetam valores fixos ou sementes 
 3. O motor valida ações, alcance, ocupação, energia e alvo antes de alterar o estado.
 4. Ataques usam d20 e a mesma classificação de críticos de `RuleEngine`; o dano usa o dado da arma ou habilidade.
 5. No turno inimigo, os estados são processados e a IA escolhe entre ataque adjacente, ataque à distância e aproximação.
-6. `CombatCanvasView` apenas desenha o estado atual e encaminha a célula tocada para seleção.
+6. `CombatCanvasView` projeta a grade em losangos, desenha sprites por profundidade e converte o toque à célula lógica sem alterar o motor.
 
 A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, energia e inimigos não são gravados no save; somente a carga persistente fornece bônus ao novo treinamento, sem transformar a arena em combate de campanha.
 
@@ -171,7 +179,7 @@ A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, e
 2. `ExplorationEngine` recebe o progresso salvo e valida movimento cardinal, bordas e terreno intransponível.
 3. Uma viagem válida soma as horas do terreno, marca a célula visitada e descobre o local presente nela.
 4. `TravelEventTable` usa d6 injetável para decidir e selecionar um evento da região de destino.
-5. `ExplorationScreen` apresenta status, inspeção, descobertas e histórico; `ExplorationMapView` apenas desenha e traduz toques em células.
+5. `ExplorationScreen` apresenta status, inspeção, descobertas e histórico; `ExplorationMapView` usa a projeção isométrica compartilhada para desenhar e traduzir toques.
 6. Cada mudança produz um novo `ExplorationProgress`, integrado ao autosave por `MainActivity`.
 
 Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mecânicas. Isso mantém o mapa independente do motor narrativo conectado pela composição do aplicativo.
@@ -264,11 +272,11 @@ O mesmo `worldSeed`, sequência, tipo, nível e bioma sempre produz o mesmo resu
 2. `QuestJournalAssembler` lê uma fotografia imutável do `SaveGame` e converte missões da campanha, narrativas, fatos mundiais e tarefas políticas em entradas com escopo explícito.
 3. Identificadores iguais em escopos diferentes permanecem entradas distintas; o diário não grava, conclui nem corrige missões.
 4. `QuestJournalScreen` ordena as entradas por utilidade e permite filtrar todas, ativas, resolvidas ou bloqueadas.
-5. `UiPreferences` grava apenas escala de texto e alto contraste em `SharedPreferences`; a alteração recria a tela atual com a paleta compartilhada.
+5. `UiPreferences` grava escala de texto, alto contraste, áudio e movimento reduzido em `SharedPreferences`; a alteração recria a tela atual com a paleta compartilhada.
 6. `UiKit` centraliza cores dinâmicas, tamanhos, cabeçalhos e o alvo mínimo de 48 dp. Mapas e arenas fornecem resumos textuais e mantêm botões como alternativa ao toque direto.
 7. A autoverificação monta um diário a partir de um save rico e valida as fotografias imutáveis das preferências sem alterar o slot principal.
 
-As preferências de interface não representam uma decisão do personagem. Por isso, não pertencem ao payload, não incrementam seu schema e não exigem migração do SQLite. A jornada continua restaurável com o mesmo codec e as projeções v2 do banco v2.
+As preferências de interface e mídia não representam uma decisão do personagem. Por isso, não pertencem ao payload, não incrementam seu schema e não exigem migração do SQLite. Chaves ausentes recebem padrões seguros, e a jornada continua restaurável com o mesmo codec e as projeções v2 do banco v2.
 
 ## Fluxo da campanha original
 
@@ -278,6 +286,18 @@ As preferências de interface não representam uma decisão do personagem. Por i
 4. Ao iniciar, fatos anteriores relevantes são convertidos em marcas `legacy-*`; cenas reagem a Iara, à Vila do Marco, a companheiros e a reputações sem ressuscitar NPCs ou apagar cidades destruídas.
 5. A campanha não oferece reinício isolado, pois decisões políticas e relações compartilhadas não poderiam ser revertidas com segurança sem reescrever o mundo.
 6. `CampaignScreen` apresenta contexto, ato, diálogo, escolhas, missões, companhia, reputações e final, devolvendo sempre o `SaveGame` completo ao autosave.
+
+## Fluxo da apresentação 2.5D e do áudio
+
+1. `IsometricProjection.fit` calcula uma câmera 2:1 que cabe na área disponível sem conhecer Android ou qualquer domínio.
+2. Acampamento, exploração e combate consultam os centros projetados e desenham losangos em ordem de profundidade; mapas interativos usam a transformação inversa para selecionar células.
+3. `FantasyArt` carrega cinco WebP originais por um catálogo pequeno e mantém cache; cada cena conserva desenho geométrico como fallback.
+4. `FantasyAudio` pré-carrega seis efeitos em `SoundPool` e mantém uma faixa ambiente em `MediaPlayer`; exceções são absorvidas porque texto e regras continuam canônicos.
+5. `MainActivity` sincroniza a reprodução com primeiro plano, pausa e preferências, liberando recursos no encerramento.
+6. Seleção, fogo e impacto usam o relógio apenas para interpolação visual; movimento reduzido substitui essas animações por estados estáticos.
+7. `verify-media-assets.py` valida cabeçalhos, PCM, duração e orçamento antes do APK; a autoverificação confirma que o pacote empacotado pode ser aberto.
+
+O Módulo 15 não modifica `SaveGame`, o codec JSON, o SQLite ou os motores. A apresentação pode ser substituída ou expandida sem migrar a campanha.
 
 ## Fluxo do save
 

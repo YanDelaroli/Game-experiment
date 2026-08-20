@@ -15,6 +15,8 @@ public class UiAccessibilitySettingsTest {
         assertEquals(UiAccessibilitySettings.TextScale.STANDARD, settings.getTextScale());
         assertEquals(1.0f, settings.getTextMultiplier(), 0.001f);
         assertFalse(settings.isHighContrast());
+        assertTrue(settings.isAudioEnabled());
+        assertFalse(settings.isReducedMotion());
     }
 
     @Test
@@ -41,13 +43,29 @@ public class UiAccessibilitySettingsTest {
                 UiAccessibilitySettings.TextScale.EXTRA_LARGE
         );
         UiAccessibilitySettings contrast = large.withHighContrast(true);
+        UiAccessibilitySettings quiet = contrast.withAudioEnabled(false);
+        UiAccessibilitySettings reduced = quiet.withReducedMotion(true);
 
         assertEquals(UiAccessibilitySettings.TextScale.STANDARD, original.getTextScale());
         assertFalse(original.isHighContrast());
         assertEquals(1.30f, large.getTextMultiplier(), 0.001f);
         assertFalse(large.isHighContrast());
         assertTrue(contrast.isHighContrast());
-        assertNotEquals(original, contrast);
+        assertFalse(quiet.isAudioEnabled());
+        assertTrue(reduced.isReducedMotion());
+        assertTrue(reduced.isHighContrast());
+        assertEquals(UiAccessibilitySettings.TextScale.EXTRA_LARGE, reduced.getTextScale());
+        assertNotEquals(original, reduced);
+    }
+
+    @Test
+    public void oldPreferencesGainSafeMediaDefaults() {
+        UiAccessibilitySettings restored = UiAccessibilitySettings.restore("LARGE", true);
+
+        assertEquals(UiAccessibilitySettings.TextScale.LARGE, restored.getTextScale());
+        assertTrue(restored.isHighContrast());
+        assertTrue(restored.isAudioEnabled());
+        assertFalse(restored.isReducedMotion());
     }
 
     @Test

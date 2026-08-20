@@ -67,6 +67,44 @@ public final class InterfaceSettingsScreen {
         contrastCard.addView(contrast);
         root.addView(contrastCard);
 
+        LinearLayout audioCard = UiKit.card(context);
+        audioCard.addView(UiKit.sectionTitle(context, "Áudio"));
+        audioCard.addView(UiKit.body(
+                context,
+                settings.isAudioEnabled()
+                        ? "Música ambiente e efeitos estão ativados."
+                        : "Todo o áudio do jogo está desativado."
+        ));
+        Button audio = UiKit.primaryButton(
+                context,
+                settings.isAudioEnabled() ? "Desativar áudio" : "Ativar áudio"
+        );
+        audio.setOnClickListener(view -> listener.onSettingsChanged(
+                settings.withAudioEnabled(!settings.isAudioEnabled())
+        ));
+        audioCard.addView(audio);
+        root.addView(audioCard);
+
+        LinearLayout motionCard = UiKit.card(context);
+        motionCard.addView(UiKit.sectionTitle(context, "Movimento visual"));
+        motionCard.addView(UiKit.body(
+                context,
+                settings.isReducedMotion()
+                        ? "Movimento reduzido está ativado; pulsações e efeitos contínuos ficam estáticos."
+                        : "Animações sutis de seleção, fogo e impacto estão ativadas."
+        ));
+        Button motion = UiKit.primaryButton(
+                context,
+                settings.isReducedMotion()
+                        ? "Usar animações sutis"
+                        : "Ativar movimento reduzido"
+        );
+        motion.setOnClickListener(view -> listener.onSettingsChanged(
+                settings.withReducedMotion(!settings.isReducedMotion())
+        ));
+        motionCard.addView(motion);
+        root.addView(motionCard);
+
         LinearLayout preview = UiKit.card(context);
         preview.addView(UiKit.sectionTitle(context, "Prévia"));
         preview.addView(UiKit.body(
@@ -85,7 +123,7 @@ public final class InterfaceSettingsScreen {
                 context,
                 "Títulos são marcados como cabeçalhos, botões possuem descrição textual e " +
                         "alvos interativos respeitam o mínimo de 48 dp. Mapas e arenas mantêm " +
-                        "alternativas em texto e controles por botões."
+                        "alternativas em texto e controles por botões. Áudio e animações são opcionais."
         ));
         root.addView(accessibility);
 

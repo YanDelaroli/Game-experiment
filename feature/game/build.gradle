@@ -18,5 +18,6 @@ android {
 
 dependencies {
     implementation project(':core:model')
+    implementation project(':core:media')
     implementation project(':core:ui')
 }

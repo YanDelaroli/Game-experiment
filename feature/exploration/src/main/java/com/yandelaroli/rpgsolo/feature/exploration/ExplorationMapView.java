@@ -1,10 +1,14 @@
 package com.yandelaroli.rpgsolo.feature.exploration;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -13,6 +17,9 @@ import com.yandelaroli.rpgsolo.core.exploration.ExplorationMap;
 import com.yandelaroli.rpgsolo.core.exploration.ExplorationTile;
 import com.yandelaroli.rpgsolo.core.exploration.LocationType;
 import com.yandelaroli.rpgsolo.core.exploration.TerrainType;
+import com.yandelaroli.rpgsolo.core.media.FantasyArt;
+import com.yandelaroli.rpgsolo.core.media.IsometricCell;
+import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
@@ -23,12 +30,14 @@ public final class ExplorationMapView extends View {
         void onCellSelected(WorldPosition position);
     }
 
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Path diamond = new Path();
     private final ExplorationMap map;
     private final Appearance appearance;
     private final CellListener listener;
     private ExplorationProgress progress;
     private WorldPosition selectedPosition;
+    private IsometricProjection projection;
 
     public ExplorationMapView(
             Context context,
@@ -45,7 +54,7 @@ public final class ExplorationMapView extends View {
         this.selectedPosition = progress.getCurrentPosition();
         setClickable(true);
         setFocusable(true);
-        setBackgroundColor(UiKit.backgroundColor(context));
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         updateContentDescription();
     }
 
@@ -72,24 +81,25 @@ public final class ExplorationMapView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        float cellWidth = getWidth() / (float) map.getWidth();
-        float cellHeight = getHeight() / (float) map.getHeight();
-        drawTerrain(canvas, cellWidth, cellHeight);
-        drawRegionBorders(canvas, cellWidth, cellHeight);
-        drawLocations(canvas, cellWidth, cellHeight);
-        drawSelection(canvas, cellWidth, cellHeight);
-        drawPlayer(canvas, cellWidth, cellHeight);
+        drawBackdrop(canvas);
+        projection = IsometricProjection.fit(
+                map.getWidth(), map.getHeight(), getWidth(), getHeight() - UiKit.dp(getContext(), 8),
+                UiKit.dp(getContext(), 52)
+        );
+        drawTerrain(canvas);
+        drawRegionBorders(canvas);
+        drawSelection(canvas);
+        drawLocations(canvas);
+        drawPlayer(canvas);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (event.getAction() != MotionEvent.ACTION_UP) return true;
         performClick();
-        float cellWidth = getWidth() / (float) map.getWidth();
-        float cellHeight = getHeight() / (float) map.getHeight();
-        int x = Math.max(0, Math.min(map.getWidth() - 1, (int) (event.getX() / Math.max(1f, cellWidth))));
-        int y = Math.max(0, Math.min(map.getHeight() - 1, (int) (event.getY() / Math.max(1f, cellHeight))));
-        listener.onCellSelected(new WorldPosition(x, y));
+        if (projection == null) return true;
+        IsometricCell cell = projection.cellAt(event.getX(), event.getY()).orElse(null);
+        if (cell != null) listener.onCellSelected(new WorldPosition(cell.getColumn(), cell.getRow()));
         return true;
     }
 
@@ -99,105 +109,196 @@ public final class ExplorationMapView extends View {
         return true;
     }
 
-    private void drawTerrain(Canvas canvas, float cellWidth, float cellHeight) {
-        for (int y = 0; y < map.getHeight(); y++) {
-            for (int x = 0; x < map.getWidth(); x++) {
-                WorldPosition position = new WorldPosition(x, y);
+    private void drawBackdrop(Canvas canvas) {
+        paint.setShader(new LinearGradient(
+                0f, 0f, 0f, getHeight(),
+                Color.rgb(29, 42, 49),
+                Color.rgb(9, 14, 18),
+                Shader.TileMode.CLAMP
+        ));
+        canvas.drawRect(0f, 0f, getWidth(), getHeight(), paint);
+        paint.setShader(null);
+        paint.setColor(Color.argb(32, 211, 153, 62));
+        canvas.drawOval(new RectF(-getWidth() * 0.2f, -getHeight() * 0.2f,
+                getWidth() * 0.85f, getHeight() * 0.38f), paint);
+    }
+
+    private void drawTerrain(Canvas canvas) {
+        for (int depth = 0; depth <= map.getWidth() + map.getHeight() - 2; depth++) {
+            for (int row = 0; row < map.getHeight(); row++) {
+                int column = depth - row;
+                if (column < 0 || column >= map.getWidth()) continue;
+                WorldPosition position = new WorldPosition(column, row);
                 ExplorationTile tile = map.getTile(position);
-                float left = x * cellWidth;
-                float top = y * cellHeight;
+                float centerX = projection.centerX(column, row);
+                float centerY = projection.centerY(column, row);
+                diamond(centerX, centerY);
+
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(terrainColor(tile.getTerrain(), (x + y) % 2 == 0));
-                canvas.drawRect(left, top, left + cellWidth, top + cellHeight, paint);
+                paint.setColor(terrainColor(tile.getTerrain(), (column + row) % 2 == 0));
+                canvas.drawPath(diamond, paint);
+                drawTerrainDetail(canvas, tile.getTerrain(), column, row, centerX, centerY);
+
                 if (!progress.hasVisited(position)) {
-                    paint.setColor(Color.argb(125, 8, 12, 17));
-                    canvas.drawRect(left, top, left + cellWidth, top + cellHeight, paint);
+                    paint.setColor(Color.argb(145, 7, 11, 16));
+                    canvas.drawPath(diamond, paint);
                 }
+
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1f, UiKit.dp(getContext(), 1)));
+                paint.setColor(Color.argb(46, 236, 226, 198));
+                canvas.drawPath(diamond, paint);
+            }
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawTerrainDetail(
+            Canvas canvas,
+            TerrainType terrain,
+            int column,
+            int row,
+            float centerX,
+            float centerY
+    ) {
+        if ((column * 11 + row * 7) % 3 != 0) return;
+        float width = projection.getTileWidth();
+        float height = projection.getTileHeight();
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1f, height * 0.06f));
+        switch (terrain) {
+            case WATER:
+                paint.setColor(Color.argb(90, 171, 211, 228));
+                canvas.drawLine(centerX - width * 0.18f, centerY,
+                        centerX + width * 0.17f, centerY + height * 0.06f, paint);
+                break;
+            case FOREST:
+                paint.setColor(Color.argb(105, 15, 49, 31));
+                canvas.drawLine(centerX, centerY - height * 0.20f,
+                        centerX, centerY + height * 0.16f, paint);
+                canvas.drawLine(centerX, centerY - height * 0.12f,
+                        centerX - width * 0.10f, centerY + height * 0.02f, paint);
+                canvas.drawLine(centerX, centerY - height * 0.12f,
+                        centerX + width * 0.10f, centerY + height * 0.02f, paint);
+                break;
+            case ROAD:
+                paint.setColor(Color.argb(80, 236, 208, 150));
+                canvas.drawLine(centerX - width * 0.22f, centerY - height * 0.08f,
+                        centerX + width * 0.22f, centerY + height * 0.08f, paint);
+                break;
+            default:
+                paint.setColor(Color.argb(65, 30, 26, 23));
+                canvas.drawPoint(centerX, centerY, paint);
+                break;
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawRegionBorders(Canvas canvas) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(2f, UiKit.dp(getContext(), 2)));
+        paint.setColor(Color.argb(195, 230, 194, 119));
+
+        int vertical = Math.min(6, map.getWidth());
+        if (vertical > 0 && vertical < map.getWidth()) {
+            for (int row = 0; row < map.getHeight(); row++) {
+                float x = projection.centerX(vertical - 1, row);
+                float y = projection.centerY(vertical - 1, row);
+                canvas.drawLine(x + projection.getTileWidth() * 0.5f, y,
+                        x, y + projection.getTileHeight() * 0.5f, paint);
             }
         }
 
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1f, UiKit.dp(getContext(), 1)));
-        paint.setColor(Color.argb(48, 255, 255, 255));
-        for (int x = 0; x <= map.getWidth(); x++) {
-            canvas.drawLine(x * cellWidth, 0, x * cellWidth, getHeight(), paint);
-        }
-        for (int y = 0; y <= map.getHeight(); y++) {
-            canvas.drawLine(0, y * cellHeight, getWidth(), y * cellHeight, paint);
+        int horizontal = Math.min(4, map.getHeight());
+        if (horizontal > 0 && horizontal < map.getHeight()) {
+            for (int column = 0; column < map.getWidth(); column++) {
+                float x = projection.centerX(column, horizontal - 1);
+                float y = projection.centerY(column, horizontal - 1);
+                canvas.drawLine(x, y + projection.getTileHeight() * 0.5f,
+                        x - projection.getTileWidth() * 0.5f, y, paint);
+            }
         }
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void drawRegionBorders(Canvas canvas, float cellWidth, float cellHeight) {
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(3f, UiKit.dp(getContext(), 2)));
-        paint.setColor(Color.argb(175, 230, 194, 119));
-        canvas.drawLine(6 * cellWidth, 0, 6 * cellWidth, getHeight(), paint);
-        canvas.drawLine(0, 4 * cellHeight, getWidth(), 4 * cellHeight, paint);
-        paint.setStyle(Paint.Style.FILL);
-    }
-
-    private void drawLocations(Canvas canvas, float cellWidth, float cellHeight) {
+    private void drawLocations(Canvas canvas) {
         for (ExplorationLocation location : map.getLocations()) {
-            float centerX = (location.getPosition().getX() + 0.5f) * cellWidth;
-            float centerY = (location.getPosition().getY() + 0.5f) * cellHeight;
-            float radius = Math.min(cellWidth, cellHeight) * 0.25f;
+            int column = location.getPosition().getX();
+            int row = location.getPosition().getY();
+            float centerX = projection.centerX(column, row);
+            float centerY = projection.centerY(column, row) - projection.getTileHeight() * 0.36f;
+            float radius = Math.max(UiKit.dp(getContext(), 7), projection.getTileHeight() * 0.35f);
             boolean discovered = progress.hasDiscoveredLocation(location.getId());
 
+            paint.setColor(Color.argb(95, 0, 0, 0));
+            canvas.drawOval(new RectF(centerX - radius, centerY + radius * 0.72f,
+                    centerX + radius, centerY + radius * 1.18f), paint);
             paint.setColor(discovered ? locationColor(location.getType()) : Color.rgb(78, 84, 92));
             canvas.drawCircle(centerX, centerY, radius, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1.5f, radius * 0.16f));
+            paint.setStrokeWidth(Math.max(1.5f, radius * 0.14f));
             paint.setColor(discovered ? Color.WHITE : UiKit.mutedColor(getContext()));
             canvas.drawCircle(centerX, centerY, radius, paint);
             paint.setStyle(Paint.Style.FILL);
 
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(radius * 1.15f);
+            paint.setTextSize(radius * 1.10f);
             paint.setFakeBoldText(true);
             paint.setColor(Color.WHITE);
-            canvas.drawText(discovered ? locationLetter(location.getType()) : "?", centerX, centerY + radius * 0.40f, paint);
+            canvas.drawText(discovered ? locationLetter(location.getType()) : "?",
+                    centerX, centerY + radius * 0.40f, paint);
             paint.setFakeBoldText(false);
         }
     }
 
-    private void drawSelection(Canvas canvas, float cellWidth, float cellHeight) {
+    private void drawSelection(Canvas canvas) {
         if (selectedPosition == null) return;
-        float left = selectedPosition.getX() * cellWidth;
-        float top = selectedPosition.getY() * cellHeight;
+        float centerX = projection.centerX(selectedPosition.getX(), selectedPosition.getY());
+        float centerY = projection.centerY(selectedPosition.getX(), selectedPosition.getY());
+        diamond(centerX, centerY);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.argb(46, 237, 180, 79));
+        canvas.drawPath(diamond, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(3f, UiKit.dp(getContext(), 2)));
+        paint.setStrokeWidth(Math.max(2f, UiKit.dp(getContext(), 2)));
         paint.setColor(UiKit.primaryColor(getContext()));
-        canvas.drawRoundRect(
-                new RectF(left + 2f, top + 2f, left + cellWidth - 2f, top + cellHeight - 2f),
-                5f,
-                5f,
-                paint
-        );
+        canvas.drawPath(diamond, paint);
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void drawPlayer(Canvas canvas, float cellWidth, float cellHeight) {
+    private void drawPlayer(Canvas canvas) {
         WorldPosition position = progress.getCurrentPosition();
-        float centerX = (position.getX() + 0.5f) * cellWidth;
-        float centerY = (position.getY() + 0.56f) * cellHeight;
-        float unit = Math.min(cellWidth, cellHeight);
+        float centerX = projection.centerX(position.getX(), position.getY());
+        float groundY = projection.centerY(position.getX(), position.getY())
+                + projection.getTileHeight() * 0.16f;
+        float tileWidth = projection.getTileWidth();
 
-        paint.setColor(Color.argb(100, 0, 0, 0));
-        canvas.drawOval(new RectF(
-                centerX - unit * 0.26f,
-                centerY + unit * 0.18f,
-                centerX + unit * 0.26f,
-                centerY + unit * 0.33f
+        paint.setColor(Color.argb(112, 0, 0, 0));
+        canvas.drawOval(new RectF(centerX - tileWidth * 0.30f,
+                groundY - projection.getTileHeight() * 0.12f,
+                centerX + tileWidth * 0.30f,
+                groundY + projection.getTileHeight() * 0.20f), paint);
+
+        Bitmap sprite = FantasyArt.sprite(getContext(), FantasyArt.Sprite.ADVENTURER);
+        if (sprite == null) {
+            paint.setColor(Color.rgb(55, 112, 158));
+            canvas.drawCircle(centerX, groundY - tileWidth * 0.38f, tileWidth * 0.25f, paint);
+            return;
+        }
+        float height = tileWidth * 1.62f;
+        float width = height * sprite.getWidth() / sprite.getHeight();
+        canvas.drawBitmap(sprite, null, new RectF(
+                centerX - width * 0.5f, groundY - height,
+                centerX + width * 0.5f, groundY
         ), paint);
-        paint.setColor(Color.rgb(55, 112, 158));
-        canvas.drawCircle(centerX, centerY + unit * 0.04f, unit * 0.25f, paint);
-        paint.setColor(Color.parseColor(appearance.getSkinTone().getColorHex()));
-        canvas.drawCircle(centerX, centerY - unit * 0.19f, unit * 0.15f, paint);
-        paint.setColor(UiKit.primaryColor(getContext()));
+
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(2f, unit * 0.06f));
-        canvas.drawCircle(centerX, centerY, unit * 0.37f, paint);
+        paint.setStrokeWidth(Math.max(2f, projection.getTileHeight() * 0.10f));
+        paint.setColor(UiKit.primaryColor(getContext()));
+        canvas.drawOval(new RectF(centerX - tileWidth * 0.38f,
+                groundY - projection.getTileHeight() * 0.28f,
+                centerX + tileWidth * 0.38f,
+                groundY + projection.getTileHeight() * 0.25f), paint);
         paint.setStyle(Paint.Style.FILL);
     }
 
@@ -234,27 +335,26 @@ public final class ExplorationMapView extends View {
         }
     }
 
+    private void diamond(float centerX, float centerY) {
+        float halfWidth = projection.getTileWidth() * 0.5f;
+        float halfHeight = projection.getTileHeight() * 0.5f;
+        diamond.reset();
+        diamond.moveTo(centerX, centerY - halfHeight);
+        diamond.lineTo(centerX + halfWidth, centerY);
+        diamond.lineTo(centerX, centerY + halfHeight);
+        diamond.lineTo(centerX - halfWidth, centerY);
+        diamond.close();
+    }
+
     private void updateContentDescription() {
         WorldPosition current = progress.getCurrentPosition();
-        StringBuilder description = new StringBuilder(
-                "Mapa de exploração. Personagem na posição "
-                        + (current.getX() + 1) + ", " + (current.getY() + 1)
-                        + ". " + progress.getDiscoveredLocationIds().size()
-                        + " locais descobertos. "
+        String selection = selectedPosition == null ? ""
+                : " Célula selecionada " + (selectedPosition.getX() + 1) + ", "
+                        + (selectedPosition.getY() + 1) + ".";
+        setContentDescription(
+                "Mapa isométrico 2.5D da Fronteira, doze por oito células. Personagem em "
+                        + (current.getX() + 1) + ", " + (current.getY() + 1) + "."
+                        + selection + " Aparência: " + appearance.getBodyType() + "."
         );
-        if (selectedPosition != null) {
-            ExplorationTile tile = map.getTile(selectedPosition);
-            description.append("Célula selecionada ")
-                    .append(selectedPosition.getX() + 1)
-                    .append(", ")
-                    .append(selectedPosition.getY() + 1)
-                    .append(", ")
-                    .append(map.getRegionAt(selectedPosition).getName())
-                    .append(", terreno ")
-                    .append(tile.getTerrain().getDisplayName())
-                    .append(". ");
-        }
-        description.append("Toque em uma célula ou use os botões de viagem abaixo.");
-        setContentDescription(description.toString());
     }
 }

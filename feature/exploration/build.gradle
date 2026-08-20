@@ -20,5 +20,6 @@ dependencies {
     implementation project(':core:model')
     implementation project(':core:rules')
     implementation project(':core:exploration')
+    implementation project(':core:media')
     implementation project(':core:ui')
 }
