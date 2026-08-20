@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Repositório local transacional. O JSON schema 9 é canônico e as tabelas v2 são índices
+ * Repositório local transacional. O JSON schema 10 é canônico e as tabelas v2 são índices
  * reconstruíveis, de modo que a migração nunca precisa reescrever nem descartar um save antigo.
  */
 public final class SQLiteSaveGameRepository implements SaveGameRepository, AutoCloseable {

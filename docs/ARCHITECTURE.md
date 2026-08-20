@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 13
+# Arquitetura dos Módulos 1 a 14
 
 ## Princípios
 
@@ -8,6 +8,7 @@
 - **Combate isolado:** `:core:combat` é Java puro, reutiliza a resolução de d20 e não depende de Android nem da interface.
 - **Exploração isolada:** `:core:exploration` é Java puro; mapa, viagem e eventos não dependem de Android nem de conteúdo narrativo.
 - **Narrativa orientada a dados:** `:core:narrative` é Java puro; histórias são grafos validados de cenas, escolhas, condições, efeitos e finais.
+- **Campanha por composição:** `:core:campaign` mantém o conteúdo original separado dos motores e coordena consequências públicas entre eles.
 - **Memória auditável:** `:core:world` é Java puro; fatos atuais derivam de transições tipadas e mantêm um histórico sequencial.
 - **Relações pessoais isoladas:** `:core:npc` é Java puro; personalidade, objetivos e aprovação produzem consequências determinísticas sem depender da interface.
 - **Política independente:** `:core:faction` é Java puro; reputações, missões exclusivas e conflitos não alteram silenciosamente relações pessoais.
@@ -16,7 +17,7 @@
 - **Procedural reproduzível:** `:core:procedural` é Java puro; a seed, a sequência, o tipo, o nível e o bioma determinam todo conteúdo secundário sem consultar relógio ou rede.
 - **Persistência aditiva:** `:core:data` conserva o JSON versionado como fonte canônica e deriva índices SQLite descartáveis; migrar o banco nunca exige apagar ou reescrever saves.
 - **Interface inclusiva:** `:core:ui` aplica texto escalável, alto contraste, cabeçalhos semânticos e alvos de toque mínimos sem misturar preferências visuais com a jornada.
-- **Diário sem acoplamento:** `:core:journal` projeta missões narrativas, mundiais e políticas em uma consulta comum, preservando identificadores e estados por escopo.
+- **Diário sem acoplamento:** `:core:journal` projeta missões da campanha, narrativas, mundiais e políticas em uma consulta comum, preservando identificadores e estados por escopo.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -33,6 +34,7 @@ flowchart TD
     combatFeature[":feature:combat"]
     explorationFeature[":feature:exploration"]
     narrativeFeature[":feature:narrative"]
+    campaignFeature[":feature:campaign"]
     worldFeature[":feature:world"]
     npcFeature[":feature:npc"]
     factionFeature[":feature:faction"]
@@ -48,6 +50,7 @@ flowchart TD
     combat[":core:combat"]
     exploration[":core:exploration"]
     narrative[":core:narrative"]
+    campaign[":core:campaign"]
     world[":core:world"]
     npc[":core:npc"]
     faction[":core:faction"]
@@ -64,6 +67,7 @@ flowchart TD
     app --> combatFeature
     app --> explorationFeature
     app --> narrativeFeature
+    app --> campaignFeature
     app --> worldFeature
     app --> npcFeature
     app --> factionFeature
@@ -98,6 +102,14 @@ flowchart TD
     exploration --> model
     narrativeFeature --> narrative
     narrativeFeature --> ui
+    campaignFeature --> campaign
+    campaignFeature --> ui
+    campaign --> narrative
+    campaign --> world
+    campaign --> npc
+    campaign --> faction
+    campaign --> rules
+    campaign --> model
     narrative --> rules
     narrative --> model
     worldFeature --> world
@@ -173,7 +185,7 @@ Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mec
 5. `NarrativeTextVariant` muda a fala do NPC conforme decisões anteriores; cenas terminais registram um dos finais definidos.
 6. `NarrativeScreen` apenas apresenta a cena, cria os botões disponíveis e devolve o novo `NarrativeProgress` para o autosave.
 
-`NarrativeDemoFactory` fornece dois atos curtos para provar o sistema. Esse conteúdo não define o mundo nem a campanha que serão escritos no Módulo 14.
+`NarrativeDemoFactory` fornece dois atos curtos para provar o sistema. Esse conteúdo permanece como laboratório de regressão e não se mistura com a campanha principal do Módulo 14.
 
 ## Fluxo da memória do mundo
 
@@ -232,7 +244,7 @@ O catálogo não é serializado. Assim, a campanha futura poderá associar recom
 6. A arena recebe somente as habilidades liberadas: ações básicas sempre existem; primeiros socorros exige Medicina; golpe lacerante e disparo concussivo dependem das especializações correspondentes.
 7. `ProgressionScreen` permite receber XP de prova e distribuir cada moeda. Toda alteração retorna o perfil à `MainActivity`, que usa o autosave SQLite existente.
 
-Os botões de XP são um laboratório enquanto missões e recompensas de campanha não existem. Surto rúnico e Palavra de comando já são registrados como habilidades liberadas e seus caminhos aplicam bônus passivos; suas ações próprias serão conectadas ao conteúdo que as utilizar, sem acoplar a progressão a uma campanha prematura.
+Os botões de XP continuam sendo um laboratório; a campanha principal ainda não concede experiência automaticamente. Surto rúnico e Palavra de comando são registrados como habilidades liberadas e seus caminhos aplicam bônus passivos sem acoplar o motor de progressão ao conteúdo.
 
 ## Fluxo da geração procedural
 
@@ -244,29 +256,38 @@ Os botões de XP são um laboratório enquanto missões e recompensas de campanh
 6. `ProceduralScreen` permite escolher um dos quatro biomas, gerar um tipo ou uma amostra dos seis e consultar o histórico. Cada geração devolve o novo progresso para o autosave.
 7. Ao exceder 30 registros, somente o mais antigo é descartado. `nextSequence` continua crescendo, por isso reabrir o jogo ou cortar o histórico não repete conteúdo já consumido.
 
-O mesmo `worldSeed`, sequência, tipo, nível e bioma sempre produz o mesmo resultado. Mudar qualquer uma dessas entradas cria outra combinação sem depender de `java.util.Random`, data, internet ou estado global. Os textos são ganchos originais de laboratório: não criam atos, facções definitivas nem fatos canônicos antes do Módulo 14.
+O mesmo `worldSeed`, sequência, tipo, nível e bioma sempre produz o mesmo resultado. Mudar qualquer uma dessas entradas cria outra combinação sem depender de `java.util.Random`, data, internet ou estado global. Os textos são conteúdo secundário original e só viram fatos canônicos quando uma regra explícita os conectar à campanha.
 
 ## Fluxo da interface e do diário
 
 1. `MainActivity` continua sendo o único roteador e passa a expor diário e preferências tanto no menu quanto no acampamento.
-2. `QuestJournalAssembler` lê uma fotografia imutável do `SaveGame` e converte missões narrativas, fatos mundiais e tarefas políticas em entradas com escopo explícito.
+2. `QuestJournalAssembler` lê uma fotografia imutável do `SaveGame` e converte missões da campanha, narrativas, fatos mundiais e tarefas políticas em entradas com escopo explícito.
 3. Identificadores iguais em escopos diferentes permanecem entradas distintas; o diário não grava, conclui nem corrige missões.
 4. `QuestJournalScreen` ordena as entradas por utilidade e permite filtrar todas, ativas, resolvidas ou bloqueadas.
 5. `UiPreferences` grava apenas escala de texto e alto contraste em `SharedPreferences`; a alteração recria a tela atual com a paleta compartilhada.
 6. `UiKit` centraliza cores dinâmicas, tamanhos, cabeçalhos e o alvo mínimo de 48 dp. Mapas e arenas fornecem resumos textuais e mantêm botões como alternativa ao toque direto.
 7. A autoverificação monta um diário a partir de um save rico e valida as fotografias imutáveis das preferências sem alterar o slot principal.
 
-As preferências de interface não representam uma decisão do personagem. Por isso, não pertencem ao payload, não incrementam seu schema e não exigem migração do SQLite. A jornada continua restaurável com o mesmo codec e as projeções v1 do banco v2.
+As preferências de interface não representam uma decisão do personagem. Por isso, não pertencem ao payload, não incrementam seu schema e não exigem migração do SQLite. A jornada continua restaurável com o mesmo codec e as projeções v2 do banco v2.
+
+## Fluxo da campanha original
+
+1. `SaveGame.campaignProgress` mantém a campanha principal separada de `narrativeProgress`, que continua sendo o ensaio do motor.
+2. `OriginalCampaignFactory` declara o mundo, quatro regiões, treze cenas, três missões, três rotas políticas e cinco finais de **O Véu de Cinzas**.
+3. `CampaignEngine` executa escolhas no motor narrativo e aplica a consequência aceita aos motores de mundo, NPC e facção exatamente uma vez.
+4. Ao iniciar, fatos anteriores relevantes são convertidos em marcas `legacy-*`; cenas reagem a Iara, à Vila do Marco, a companheiros e a reputações sem ressuscitar NPCs ou apagar cidades destruídas.
+5. A campanha não oferece reinício isolado, pois decisões políticas e relações compartilhadas não poderiam ser revertidas com segurança sem reescrever o mundo.
+6. `CampaignScreen` apresenta contexto, ato, diálogo, escolhas, missões, companhia, reputações e final, devolvendo sempre o `SaveGame` completo ao autosave.
 
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
-2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, narrativa, memória, relações, política e inventário ainda vazios, além da seed procedural derivada da jornada; a progressão nasce no próprio personagem.
+2. `SaveGame.newGame` cria o slot principal, a posição da cena, exploração, campanha, narrativa de teste, memória, relações, política e inventário ainda vazios, além da seed procedural derivada da jornada; a progressão nasce no próprio personagem.
 3. `SQLiteSaveGameRepository` serializa o estado em JSON versionado, deriva as projeções e grava ambos na mesma transação SQLite.
 4. Movimento, viagem ou decisão agenda um autosave curto; o botão Salvar força a gravação imediata.
 5. Ao abrir o menu, o repositório restaura o save e habilita Continuar.
 
-O JSON possui `schemaVersion = 9`. O leitor continua aceitando os schemas 1 a 8: cria os estados ausentes de cada módulo e preserva todos os dados anteriores. Na primeira leitura de um personagem anterior ao schema 8, o codec concede os pontos de habilidade e especialização correspondentes ao nível já alcançado; ao regravar, esses saldos passam a ser explícitos e não são duplicados. Para qualquer schema 1 a 8, a migração deriva uma seed procedural estável do slot, personagem e data original, inicia a sequência em 1 e não inventa histórico. Após a gravação em schema 9, seed, sequência, conteúdo e detalhes ficam explícitos. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
+O JSON possui `schemaVersion = 10`. O leitor continua aceitando os schemas 1 a 9: cria os estados ausentes de cada módulo e preserva todos os dados anteriores. Na primeira leitura de um personagem anterior ao schema 8, o codec concede os pontos de habilidade e especialização correspondentes ao nível já alcançado; ao regravar, esses saldos passam a ser explícitos e não são duplicados. Para schemas anteriores ao 9, a migração deriva uma seed procedural estável do slot, personagem e data original, inicia a sequência em 1 e não inventa histórico. Todo schema 1 a 9 recebe `campaignProgress` vazio; após gravar como schema 10, atos, decisões, missões e final ficam explícitos. O codec usa Gson tanto no Android quanto nos testes JVM; fixtures legadas verificam as migrações em cada execução da CI.
 
 O arquivo SQLite passa da versão 1 para a versão 2 por uma migração exclusivamente aditiva. `game_saves` permanece intacta e continua sendo a única fonte necessária para restaurar uma jornada. As novas tabelas indexam personagem, itens, slots equipados, fatos do mundo, NPCs, missões, facções e eventos/decisões. `save_projection_index` associa a projeção ao `updated_at` do payload e à versão do projetor. Se um índice estiver ausente ou antigo, o repositório decodifica o payload e o reconstrói; uma falha em um slot corrompido não bloqueia os demais.
 
@@ -274,4 +295,4 @@ Salvar usa uma única transação: substitui o payload, limpa as linhas derivada
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma futura regra explícita. Os eventos, itens e experiência ainda são concedidos por laboratórios, não por missões da campanha. O diário é uma projeção de consulta, não um novo motor de missões. A campanha original pertence ao Módulo 14; a direção 2.5D isométrica será aplicada no Módulo 15, depois de o conteúdo utilizar os sistemas estabilizados.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma regra explícita. A campanha usa escolhas narrativas para suas travessias; batalhas roteirizadas e recompensas físicas ainda não são disparadas automaticamente. O diário é uma projeção de consulta, não um novo motor de missões. A direção 2.5D isométrica será aplicada no Módulo 15 sobre este conteúdo estabilizado.

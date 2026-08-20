@@ -1,6 +1,6 @@
 # Roadmap modular
 
-A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os treze primeiros estão implementados.
+A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os quatorze primeiros estão implementados.
 
 | Módulo | Estado | Entrega testável |
 |---:|---|---|
@@ -17,7 +17,7 @@ A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os
 | 11 | Concluído | Geração procedural reproduzível de conteúdo secundário, com seed, limites e histórico persistente |
 | 12 | Concluído | Banco SQLite v2, migração aditiva, projeções por domínio e inspeção de integridade |
 | 13 | Concluído | Consolidação das interfaces, diário unificado, navegação e acessibilidade persistente |
-| 14 | Próximo | Mundo e campanha originais após estabilizar os sistemas |
+| 14 | Concluído | Mundo e campanha originais, quatro atos, missões, consequências compartilhadas e cinco finais |
 | 15 | Pendente | Arte 2.5D isométrica, retratos, cenários, animação, música e efeitos |
 | 16 | Pendente | Matriz completa de regressão, saves e coerência narrativa |
 
@@ -36,4 +36,6 @@ O Módulo 12 mantém o payload JSON schema 9 como fonte canônica e adiciona pro
 
 O Módulo 13 consolida as interfaces já funcionais, agrupa a navegação, cria um diário que agrega missões sem fundir seus escopos e adiciona texto escalável e alto contraste persistentes. Essas preferências ficam fora do slot; portanto, o payload schema 9 e o banco v2 não mudam.
 
-O Módulo 14 poderá iniciar o mundo e a campanha originais porque os sistemas principais e suas interfaces já possuem caminhos testáveis. A arte 2.5D isométrica permanece reservada ao Módulo 15 para não misturar conteúdo, direção visual e regras numa única entrega.
+O Módulo 14 cria **O Véu de Cinzas** sobre os sistemas estabilizados. O progresso da campanha ocupa um campo próprio no payload schema 10, enquanto relações, reputações e memória do mundo são compartilhadas. Saves schema 1 a 9 migram com campanha vazia; o SQLite permanece v2 e apenas reconstrói suas projeções na versão 2.
+
+A arte 2.5D isométrica permanece reservada ao Módulo 15 para não misturar conteúdo, direção visual e regras numa única entrega.

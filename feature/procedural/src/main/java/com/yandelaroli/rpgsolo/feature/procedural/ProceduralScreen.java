@@ -134,7 +134,7 @@ public final class ProceduralScreen {
         card.addView(UiKit.muted(
                 context,
                 "Cada botão consome a próxima sequência da semente do mundo. Os resultados são "
-                        + "ganchos de prova e não substituem a campanha do Módulo 14."
+                        + "conteúdo secundário e não alteram automaticamente a campanha principal."
         ));
         for (ProceduralContentType type : ProceduralContentType.values()) {
             Button button = UiKit.secondaryButton(context, buttonLabel(type));

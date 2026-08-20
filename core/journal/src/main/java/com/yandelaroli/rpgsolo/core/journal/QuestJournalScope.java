@@ -2,6 +2,7 @@ package com.yandelaroli.rpgsolo.core.journal;
 
 public enum QuestJournalScope {
     NARRATIVE("Narrativa"),
+    CAMPAIGN("Campanha"),
     WORLD("Mundo"),
     FACTION("Facção");
 

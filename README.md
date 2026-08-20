@@ -2,7 +2,7 @@
 
 Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 13 concluídos**. As interfaces estão consolidadas e acessíveis; a campanha original só será criada no Módulo 14.
+> Estado atual: **Módulos 1 a 14 concluídos**. A campanha original está jogável e persistente; arte, áudio e polimento 2.5D permanecem reservados ao Módulo 15.
 
 ## O que já funciona
 
@@ -28,6 +28,13 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - missão demonstrativa com soluções por prova, acordo, intimidação ou mentira;
 - quatro finais demonstráveis, reações condicionais de NPC e histórico de decisões;
 - progresso narrativo persistido localmente com migração dos saves anteriores;
+- campanha original **O Véu de Cinzas**, separada do ensaio narrativo e dividida em quatro atos;
+- mundo da Fronteira do Véu, quatro regiões, conflito central e antagonista com objetivo próprio;
+- treze cenas, três missões encadeadas e soluções físicas, investigativas, sociais e furtivas;
+- Brann, Maelis ou Vesper como companhia de campanha, além de rota independente;
+- alianças com Concordato, Liga ou Círculo integradas às reputações e missões políticas;
+- cinco finais alcançáveis, incluindo vitória de Voss, com destinos permanentes para cidade, NPCs e mundo;
+- acontecimentos dos módulos anteriores reconhecidos no início da campanha sem apagar fatos incompatíveis;
 - memória consultável de NPCs vivos ou mortos, cidades salvas ou destruídas e missões resolvidas;
 - registro de facções inimigas, personagens traídos, itens encontrados e decisões importantes;
 - histórico ordenado e imutável dos acontecimentos, com repetição idempotente e conflitos recusados;
@@ -66,18 +73,18 @@ Base nativa para um RPG 2D de um jogador no Android, concebido para funcionar se
 - inimigos com estatísticas e comportamento, missões com complicação e solução alternativa e encontros com terreno;
 - histórico procedural persistente limitado aos 30 registros mais recentes sem reiniciar o contador global;
 - oficina própria para escolher o bioma, gerar cada categoria ou criar uma amostra completa;
-- save `schemaVersion = 9`, compatível com os schemas 1 a 8;
-- banco SQLite v2 com o payload schema 9 preservado como fonte canônica;
+- save `schemaVersion = 10`, compatível com os schemas 1 a 9;
+- banco SQLite v2 com o payload schema 10 preservado como fonte canônica;
 - projeções relacionais de personagem, inventário, equipamento, mundo, NPCs, missões, facções e histórico;
 - migração aditiva v1 → v2, reconstrução automática dos índices e gravação atômica em uma transação;
 - inspetor no próprio jogo para conferir versão, integridade e contagem de registros por domínio;
 - acampamento reorganizado em Jornada, Mundo e relações, Personagem e Sistema;
-- diário unificado de missões narrativas, mundiais e políticas, preservando escopos independentes;
+- diário unificado de missões da campanha, narrativas, mundiais e políticas, preservando escopos independentes;
 - filtros para missões ativas, resolvidas e bloqueadas, com contagens e desfechos legíveis;
 - preferências offline de texto padrão, grande ou muito grande e paleta de alto contraste;
 - títulos identificados como cabeçalhos, alvos de toque de pelo menos 48 dp e controles direcionais descritos;
 - mapas, avatar e arena com resumos textuais atualizados para leitores de tela;
-- preferências visuais independentes do slot, sem alterar o payload schema 9 nem o SQLite v2;
+- preferências visuais independentes do slot, sem alterar o payload schema 10 nem o SQLite v2;
 - cena 2D em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -103,6 +110,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:progression` | distribuição de pontos, especializações, bônus e habilidades liberadas |
 | `:core:procedural` | seed, gerador determinístico, contexto, conteúdo secundário e sequência |
 | `:core:journal` | agregação, ordenação e filtros de missões entre domínios independentes |
+| `:core:campaign` | conteúdo original, quatro atos e orquestração de narrativa, mundo, NPCs e facções |
 | `:core:data` | codec versionado, schema SQLite, migração, projeções e inspeção de integridade |
 | `:core:ui` | componentes visuais, preferências de acessibilidade e avatar 2D |
 | `:feature:menu` | menu principal |
@@ -121,6 +129,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:feature:storage` | inspeção somente leitura do banco offline e de seus índices |
 | `:feature:journal` | diário consolidado, filtros, estados e desfechos de missões |
 | `:feature:settings` | tamanho de texto, alto contraste e prévia das preferências locais |
+| `:feature:campaign` | campanha principal, escolhas, missões, consequências e finais |
 
 Mais detalhes estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). O escopo completo e a ordem dos próximos incrementos estão em [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -135,7 +144,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:procedural:test :core:journal:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:data:testDebugUnitTest :core:ui:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:procedural:test :core:journal:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:campaign:test :core:data:testDebugUnitTest :core:ui:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -156,8 +165,8 @@ Depois do build, a ausência da permissão de rede também pode ser conferida co
 ./scripts/verify-offline-apk.sh
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 13** no menu para testar personagem, progressão distribuível, regras, combate, exploração, narrativa, memória do mundo, NPCs, facções, inventário, geração procedural, diário consolidado, acessibilidade, SQLite v2 e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 14** no menu para testar personagem, progressão distribuível, regras, combate, exploração, campanha, narrativa, memória do mundo, NPCs, facções, inventário, geração procedural, diário consolidado, acessibilidade, SQLite v2 e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão em [docs/MODULE_01_ACCEPTANCE.md](docs/MODULE_01_ACCEPTANCE.md), [docs/MODULE_02_ACCEPTANCE.md](docs/MODULE_02_ACCEPTANCE.md), [docs/MODULE_03_ACCEPTANCE.md](docs/MODULE_03_ACCEPTANCE.md), [docs/MODULE_04_ACCEPTANCE.md](docs/MODULE_04_ACCEPTANCE.md), [docs/MODULE_05_ACCEPTANCE.md](docs/MODULE_05_ACCEPTANCE.md), [docs/MODULE_06_ACCEPTANCE.md](docs/MODULE_06_ACCEPTANCE.md), [docs/MODULE_07_ACCEPTANCE.md](docs/MODULE_07_ACCEPTANCE.md), [docs/MODULE_08_ACCEPTANCE.md](docs/MODULE_08_ACCEPTANCE.md), [docs/MODULE_09_ACCEPTANCE.md](docs/MODULE_09_ACCEPTANCE.md), [docs/MODULE_10_ACCEPTANCE.md](docs/MODULE_10_ACCEPTANCE.md), [docs/MODULE_11_ACCEPTANCE.md](docs/MODULE_11_ACCEPTANCE.md), [docs/MODULE_12_ACCEPTANCE.md](docs/MODULE_12_ACCEPTANCE.md) e [docs/MODULE_13_ACCEPTANCE.md](docs/MODULE_13_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_14_ACCEPTANCE.md](docs/MODULE_14_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
