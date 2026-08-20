@@ -33,6 +33,9 @@ import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.Origin;
 import com.yandelaroli.rpgsolo.core.model.PoliticalConsequence;
+import com.yandelaroli.rpgsolo.core.model.ProceduralContentType;
+import com.yandelaroli.rpgsolo.core.model.ProceduralProgress;
+import com.yandelaroli.rpgsolo.core.model.ProceduralRecord;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
@@ -114,6 +117,11 @@ public class SaveGameJsonCodecTest {
         assertEquals(NpcRosterProgress.empty(), migrated.getNpcRosterProgress());
         assertEquals(FactionProgress.empty(), migrated.getFactionProgress());
         assertEquals(InventoryProgress.empty(), migrated.getInventoryProgress());
+        assertEquals(0, migrated.getProceduralProgress().getGeneratedCount());
+        assertEquals(
+                SaveGame.deriveProceduralSeed("main-slot", "legacy-hero", 100L),
+                migrated.getProceduralProgress().getWorldSeed()
+        );
     }
 
     @Test
@@ -237,6 +245,33 @@ public class SaveGameJsonCodecTest {
     }
 
     @Test
+    public void migratesSchemaEightIntoStableEmptyProceduralProgressOnlyOnce() {
+        SaveGame current = saveWithAllProgress();
+        JsonObject legacy = JsonParser.parseString(codec.encode(current)).getAsJsonObject();
+        legacy.addProperty("schemaVersion", 8);
+        legacy.remove("procedural");
+
+        SaveGame migrated = codec.decode(legacy.toString());
+        SaveGame restoredAgain = codec.decode(codec.encode(migrated));
+        long expectedSeed = SaveGame.deriveProceduralSeed(
+                current.getSlotId(),
+                current.getCharacter().getId(),
+                current.getCreatedAtEpochMillis()
+        );
+
+        assertEquals(expectedSeed, migrated.getProceduralProgress().getWorldSeed());
+        assertEquals(0, migrated.getProceduralProgress().getGeneratedCount());
+        assertEquals(current.getCharacter().getSpecializations(), migrated.getCharacter().getSpecializations());
+        assertEquals(current.getExplorationProgress(), migrated.getExplorationProgress());
+        assertEquals(current.getNarrativeProgress(), migrated.getNarrativeProgress());
+        assertEquals(current.getWorldMemory(), migrated.getWorldMemory());
+        assertEquals(current.getNpcRosterProgress(), migrated.getNpcRosterProgress());
+        assertEquals(current.getFactionProgress(), migrated.getFactionProgress());
+        assertEquals(current.getInventoryProgress(), migrated.getInventoryProgress());
+        assertEquals(migrated.getProceduralProgress(), restoredAgain.getProceduralProgress());
+    }
+
+    @Test
     public void roundTripPreservesCurrentSchemaExplorationData() {
         ExplorationProgress exploration = ExplorationProgress.initial(new WorldPosition(5, 4))
                 .arriveAt(new WorldPosition(6, 4), "lantern-bridge", 2, true)
@@ -246,7 +281,7 @@ public class SaveGameJsonCodecTest {
         String payload = codec.encode(original);
         SaveGame restored = codec.decode(payload);
 
-        assertEquals(8, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
+        assertEquals(9, JsonParser.parseString(payload).getAsJsonObject().get("schemaVersion").getAsInt());
         assertEquals(original.getSlotId(), restored.getSlotId());
         assertEquals(original.getCharacter().getName(), restored.getCharacter().getName());
         assertEquals(original.getPosition(), restored.getPosition());
@@ -256,6 +291,7 @@ public class SaveGameJsonCodecTest {
         assertEquals(original.getNpcRosterProgress(), restored.getNpcRosterProgress());
         assertEquals(original.getFactionProgress(), restored.getFactionProgress());
         assertEquals(original.getInventoryProgress(), restored.getInventoryProgress());
+        assertEquals(original.getProceduralProgress(), restored.getProceduralProgress());
         assertEquals(original.getCharacter().getTalents(), restored.getCharacter().getTalents());
         assertEquals(
                 original.getCharacter().getSpecializations(),
@@ -344,6 +380,7 @@ public class SaveGameJsonCodecTest {
                 npcRosterProgress(),
                 factionProgress(),
                 inventoryProgress(),
+                proceduralProgress(),
                 "exploration",
                 1_000L,
                 2_000L
@@ -517,5 +554,21 @@ public class SaveGameJsonCodecTest {
                         )
                 )
         );
+    }
+
+    private ProceduralProgress proceduralProgress() {
+        LinkedHashMap<String, String> details = new LinkedHashMap<>();
+        details.put("Bioma", "Estradas da Fronteira");
+        details.put("Nível de referência", "5");
+        ProceduralRecord record = new ProceduralRecord(
+                1,
+                ProceduralContentType.TREASURE,
+                991L,
+                "treasure-r3",
+                "Bússola de Âmbar",
+                "Um tesouro de prova reproduzível.",
+                details
+        );
+        return ProceduralProgress.initial(123456789L).append(record);
     }
 }

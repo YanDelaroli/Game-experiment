@@ -30,7 +30,7 @@ final class ModuleCheckScreen {
     static View loading(Context context, Runnable onBack) {
         ScrollView scroll = UiKit.scrollScreen(context);
         LinearLayout root = UiKit.verticalContainer(context);
-        root.addView(UiKit.title(context, "Verificação dos Módulos 1 a 10"));
+        root.addView(UiKit.title(context, "Verificação dos Módulos 1 a 11"));
         root.addView(UiKit.subtitle(context, "Executando testes locais…"));
         LinearLayout card = UiKit.card(context);
         card.addView(UiKit.body(context, "Validando personagem, progressão, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, SQLite e modo offline."));
@@ -43,7 +43,7 @@ final class ModuleCheckScreen {
     static View results(Context context, List<Result> results, Runnable onRetry, Runnable onBack) {
         ScrollView scroll = UiKit.scrollScreen(context);
         LinearLayout root = UiKit.verticalContainer(context);
-        root.addView(UiKit.title(context, "Verificação dos Módulos 1 a 10"));
+        root.addView(UiKit.title(context, "Verificação dos Módulos 1 a 11"));
 
         long passedCount = results.stream().filter(result -> result.passed).count();
         TextView summary = UiKit.subtitle(context, passedCount + " de " + results.size() + " verificações aprovadas");

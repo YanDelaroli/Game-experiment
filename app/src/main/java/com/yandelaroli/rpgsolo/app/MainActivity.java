@@ -45,6 +45,8 @@ import com.yandelaroli.rpgsolo.core.model.NarrativeProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcObjectiveStatus;
 import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
+import com.yandelaroli.rpgsolo.core.model.ProceduralContentType;
+import com.yandelaroli.rpgsolo.core.model.ProceduralProgress;
 import com.yandelaroli.rpgsolo.core.model.QuestStatus;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
@@ -69,6 +71,10 @@ import com.yandelaroli.rpgsolo.core.progression.ProgressionAbility;
 import com.yandelaroli.rpgsolo.core.progression.ProgressionBonuses;
 import com.yandelaroli.rpgsolo.core.progression.ProgressionEngine;
 import com.yandelaroli.rpgsolo.core.progression.ProgressionResult;
+import com.yandelaroli.rpgsolo.core.procedural.GeneratedContent;
+import com.yandelaroli.rpgsolo.core.procedural.GenerationContext;
+import com.yandelaroli.rpgsolo.core.procedural.ProceduralBiome;
+import com.yandelaroli.rpgsolo.core.procedural.ProceduralEngine;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryDemoFactory;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine;
@@ -84,6 +90,7 @@ import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.narrative.NarrativeScreen;
 import com.yandelaroli.rpgsolo.feature.npc.NpcScreen;
 import com.yandelaroli.rpgsolo.feature.progression.ProgressionScreen;
+import com.yandelaroli.rpgsolo.feature.procedural.ProceduralScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
 import com.yandelaroli.rpgsolo.feature.world.WorldMemoryScreen;
 
@@ -99,7 +106,7 @@ import java.util.function.Supplier;
 public final class MainActivity extends Activity {
     private enum Screen {
         MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE,
-        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, PROGRESSION, CHECKS
+        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, PROGRESSION, PROCEDURAL, CHECKS
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -166,6 +173,10 @@ public final class MainActivity extends Activity {
                                 + activeSave.getCharacter().getSpecializations().size()
                                 + " especialização(ões) • "
                                 + totalUnspentPoints(activeSave.getCharacter()) + " ponto(s) disponível(is)"
+                                + "\nProcedural: "
+                                + activeSave.getProceduralProgress().getGeneratedCount()
+                                + " conteúdo(s) • seed "
+                                + Long.toUnsignedString(activeSave.getProceduralProgress().getWorldSeed())
                             : "";
                     displayScreen(MainMenuScreen.create(this, hasSave, summary, new MainMenuScreen.Listener() {
                         @Override public void onNewGame() { confirmNewGame(); }
@@ -301,6 +312,11 @@ public final class MainActivity extends Activity {
             @Override
             public void onOpenProgression() {
                 showProgression();
+            }
+
+            @Override
+            public void onOpenProcedural() {
+                showProcedural();
             }
 
             @Override
@@ -511,10 +527,31 @@ public final class MainActivity extends Activity {
         ));
     }
 
+    private void showProcedural() {
+        if (activeSave == null) return;
+        currentScreen = Screen.PROCEDURAL;
+        navigationToken++;
+        displayScreen(ProceduralScreen.create(
+                this,
+                activeSave.getCharacter(),
+                activeSave.getProceduralProgress(),
+                new ProceduralScreen.Listener() {
+                    @Override
+                    public void onProgressChanged(ProceduralProgress progress) {
+                        activeSave = activeSave.withProceduralProgress(progress);
+                        scheduleAutosave();
+                    }
+
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
+                }
+        ));
+    }
+
     private void confirmDeleteSave() {
         new AlertDialog.Builder(this)
                 .setTitle("Apagar save local?")
-                .setMessage("Esta ação remove o personagem, sua progressão, as posições, as descobertas, a narrativa, a memória do mundo, as relações com NPCs, a política e o inventário deste aparelho.")
+                .setMessage("Esta ação remove o personagem, sua progressão, as posições, as descobertas, a narrativa, a memória do mundo, as relações com NPCs, a política, o inventário e o histórico procedural deste aparelho.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Apagar", (dialog, which) -> {
                     showLoading("Apagando save…");
@@ -915,6 +952,43 @@ public final class MainActivity extends Activity {
                         : "A simulação do inventário divergiu do estado esperado."
         ));
 
+        GenerationContext proceduralContext = new GenerationContext(
+                sample.getLevel(),
+                ProceduralBiome.ANCIENT_RUINS
+        );
+        ProceduralEngine proceduralEngine = new ProceduralEngine(ProceduralProgress.initial(424242L));
+        List<GeneratedContent> generatedContents = proceduralEngine.generateAll(proceduralContext);
+        ProceduralEngine proceduralReplay = new ProceduralEngine(ProceduralProgress.initial(424242L));
+        List<GeneratedContent> replayedContents = proceduralReplay.generateAll(proceduralContext);
+        EnumSet<ProceduralContentType> generatedTypes = EnumSet.noneOf(ProceduralContentType.class);
+        for (GeneratedContent content : generatedContents) generatedTypes.add(content.getType());
+        ProceduralProgress proceduralProgress = proceduralEngine.getProgress();
+        boolean proceduralPassed = generatedContents.equals(replayedContents)
+                && generatedContents.size() == ProceduralContentType.values().length
+                && generatedTypes.equals(EnumSet.allOf(ProceduralContentType.class))
+                && proceduralProgress.getGeneratedCount() == 6
+                && proceduralProgress.getHistory().size() == 6
+                && generatedContents.stream().allMatch(content ->
+                    content.getDetails().containsKey("Bioma")
+                            && content.getDetails().containsKey("Nível de referência")
+                )
+                && generatedContents.stream().anyMatch(content ->
+                    content.getType() == ProceduralContentType.ENEMY
+                            && content.getDetails().containsKey("Vida")
+                            && content.getDetails().containsKey("Comportamento")
+                )
+                && generatedContents.stream().anyMatch(content ->
+                    content.getType() == ProceduralContentType.SIDE_QUEST
+                            && content.getDetails().containsKey("Solução alternativa")
+                );
+        results.add(new ModuleCheckScreen.Result(
+                "Geração procedural secundária",
+                proceduralPassed,
+                proceduralPassed
+                        ? "A mesma seed reproduziu nomes, inimigos, tesouros, eventos, missões e encontros com contexto e sequência persistente."
+                        : "O catálogo procedural não reproduziu todos os seis tipos esperados."
+        ));
+
         String testSlot = "module-self-check";
         long now = System.currentTimeMillis();
         SaveGame testSave = new SaveGame(testSlot, sample, new WorldPosition(7, 2), "game", now, now)
@@ -924,7 +998,8 @@ public final class MainActivity extends Activity {
                 .withNpcRosterProgress(npcProgress)
                 .withFactionProgress(factionProgress)
                 .withCharacter(progressedCharacter)
-                .withInventoryProgress(inventoryProgress);
+                .withInventoryProgress(inventoryProgress)
+                .withProceduralProgress(proceduralProgress);
         try {
             repository.save(testSave);
             Optional<SaveGame> restored = repository.findById(testSlot);
@@ -937,6 +1012,7 @@ public final class MainActivity extends Activity {
                     && restored.get().getNpcRosterProgress().equals(npcProgress)
                     && restored.get().getFactionProgress().equals(factionProgress)
                     && restored.get().getInventoryProgress().equals(inventoryProgress)
+                    && restored.get().getProceduralProgress().equals(proceduralProgress)
                     && restored.get().getCharacter().getTalents()
                         .equals(progressedCharacter.getTalents())
                     && restored.get().getCharacter().getTrainedSkills()
@@ -952,7 +1028,7 @@ public final class MainActivity extends Activity {
             results.add(new ModuleCheckScreen.Result(
                     "Save SQLite",
                     roundTripPassed,
-                    roundTripPassed ? "Personagem, progressão, exploração, narrativa, memória, NPCs, política e inventário foram restaurados no banco local."
+                    roundTripPassed ? "Personagem, progressão, exploração, narrativa, memória, NPCs, política, inventário e histórico procedural foram restaurados no banco local."
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
@@ -964,7 +1040,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, progressão, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, progressão, oficina procedural, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -1083,6 +1159,7 @@ public final class MainActivity extends Activity {
             case FACTIONS:
             case INVENTORY:
             case PROGRESSION:
+            case PROCEDURAL:
                 showGame();
                 break;
             case GAME:
