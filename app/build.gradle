@@ -10,8 +10,8 @@ android {
         applicationId 'com.yandelaroli.rpgsolo'
         minSdk 26
         targetSdk 36
-        versionCode 11
-        versionName '0.11.0-module-11'
+        versionCode 12
+        versionName '0.12.0-module-12'
     }
 
     buildTypes {
@@ -54,4 +54,5 @@ dependencies {
     implementation project(':feature:inventory')
     implementation project(':feature:progression')
     implementation project(':feature:procedural')
+    implementation project(':feature:storage')
 }

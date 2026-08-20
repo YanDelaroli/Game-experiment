@@ -1,6 +1,6 @@
 # Roadmap modular
 
-A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os onze primeiros estão implementados.
+A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os doze primeiros estão implementados.
 
 | Módulo | Estado | Entrega testável |
 |---:|---|---|
@@ -15,8 +15,8 @@ A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os
 | 9 | Concluído | Inventário, equipamentos, consumíveis, missões e artefatos |
 | 10 | Concluído | Progressão completa, distribuição de pontos, especializações e novas habilidades |
 | 11 | Concluído | Geração procedural reproduzível de conteúdo secundário, com seed, limites e histórico persistente |
-| 12 | Próximo | Expansão do banco offline para todos os domínios do jogo |
-| 13 | Pendente | Consolidação e acessibilidade de todas as interfaces |
+| 12 | Concluído | Banco SQLite v2, migração aditiva, projeções por domínio e inspeção de integridade |
+| 13 | Próximo | Consolidação e acessibilidade de todas as interfaces |
 | 14 | Pendente | Mundo e campanha originais após estabilizar os sistemas |
 | 15 | Pendente | Arte 2.5D isométrica, retratos, cenários, animação, música e efeitos |
 | 16 | Pendente | Matriz completa de regressão, saves e coerência narrativa |
@@ -32,6 +32,6 @@ Cada módulo deverá incluir:
 5. roteiro manual para interação, áudio ou renderização;
 6. compatibilidade com saves anteriores e funcionamento sem internet.
 
-O Módulo 11 gera somente conteúdo secundário reproduzível: nomes, inimigos, tesouros, pequenos eventos, missões e encontros aleatórios. A seed do mundo, a sequência, o contexto de nível e bioma e o limite de 30 registros são testáveis. O gerador não substitui a campanha definitiva do Módulo 14.
+O Módulo 12 mantém o payload JSON schema 9 como fonte canônica e adiciona projeções SQLite reconstruíveis para consultas por domínio. A migração v1 → v2 apenas cria tabelas e índices; o primeiro acesso deriva suas linhas dos saves existentes sem apagar ou reescrever o payload.
 
-O Módulo 12 deverá expandir a persistência offline sem alterar silenciosamente o schema 9 nem acoplar o domínio procedural ao Android. A migração precisará preservar todos os schemas 1 a 9 antes de qualquer avanço.
+O Módulo 13 deverá consolidar as interfaces já funcionais, navegação, legibilidade e acessibilidade sem antecipar a campanha ou a arte final. A compatibilidade dos saves e do banco v2 continuará obrigatória.

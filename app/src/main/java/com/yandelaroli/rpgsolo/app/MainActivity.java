@@ -16,6 +16,7 @@ import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
 import com.yandelaroli.rpgsolo.core.data.SQLiteSaveGameRepository;
+import com.yandelaroli.rpgsolo.core.data.OfflineStorageReport;
 import com.yandelaroli.rpgsolo.core.combat.CombatAbility;
 import com.yandelaroli.rpgsolo.core.combat.CombatCommandResult;
 import com.yandelaroli.rpgsolo.core.combat.CombatEngine;
@@ -93,6 +94,7 @@ import com.yandelaroli.rpgsolo.feature.progression.ProgressionScreen;
 import com.yandelaroli.rpgsolo.feature.procedural.ProceduralScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
 import com.yandelaroli.rpgsolo.feature.world.WorldMemoryScreen;
+import com.yandelaroli.rpgsolo.feature.storage.StorageScreen;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -106,7 +108,7 @@ import java.util.function.Supplier;
 public final class MainActivity extends Activity {
     private enum Screen {
         MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE,
-        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, PROGRESSION, PROCEDURAL, CHECKS
+        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, PROGRESSION, PROCEDURAL, STORAGE, CHECKS
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -317,6 +319,11 @@ public final class MainActivity extends Activity {
             @Override
             public void onOpenProcedural() {
                 showProcedural();
+            }
+
+            @Override
+            public void onOpenStorage() {
+                showStorage();
             }
 
             @Override
@@ -546,6 +553,34 @@ public final class MainActivity extends Activity {
                     @Override public void onBackToMenu() { saveNow(MainActivity.this::showMainMenu); }
                 }
         ));
+    }
+
+    private void showStorage() {
+        if (activeSave == null) return;
+        currentScreen = Screen.STORAGE;
+        int token = ++navigationToken;
+        SaveGame snapshot = activeSave;
+        displayScreen(StorageScreen.loading(this, this::showGame));
+        runStorage(
+                () -> {
+                    repository.save(snapshot);
+                    return repository.inspect(snapshot.getSlotId());
+                },
+                report -> {
+                    if (token != navigationToken) return;
+                    displayScreen(StorageScreen.create(
+                            this,
+                            report,
+                            new StorageScreen.Listener() {
+                                @Override public void onRevalidate() { showStorage(); }
+                                @Override public void onBackToGame() { showGame(); }
+                                @Override public void onBackToMenu() {
+                                    saveNow(MainActivity.this::showMainMenu);
+                                }
+                            }
+                    ));
+                }
+        );
     }
 
     private void confirmDeleteSave() {
@@ -1002,7 +1037,24 @@ public final class MainActivity extends Activity {
                 .withProceduralProgress(proceduralProgress);
         try {
             repository.save(testSave);
+            OfflineStorageReport storageReport = repository.inspect(testSlot);
             Optional<SaveGame> restored = repository.findById(testSlot);
+            boolean storagePassed = storageReport.isHealthy()
+                    && storageReport.getDatabaseVersion() == 2
+                    && storageReport.getProjectionVersion() == 1
+                    && storageReport.getRecordCount(OfflineStorageReport.CHARACTERS) == 1
+                    && storageReport.getRecordCount(OfflineStorageReport.INVENTORY_ITEMS) > 0
+                    && storageReport.getRecordCount(OfflineStorageReport.WORLD_FACTS) > 0
+                    && storageReport.getRecordCount(OfflineStorageReport.NPCS) > 0
+                    && storageReport.getRecordCount(OfflineStorageReport.QUESTS) > 0
+                    && storageReport.getRecordCount(OfflineStorageReport.HISTORY) > 0;
+            results.add(new ModuleCheckScreen.Result(
+                    "Banco offline v2",
+                    storagePassed,
+                    storagePassed
+                            ? "Payload schema 9 e índices de personagem, inventário, mundo, NPCs, missões e decisões estão coerentes."
+                            : "A projeção relacional não corresponde integralmente ao save canônico."
+            ));
             boolean roundTripPassed = restored.isPresent()
                     && restored.get().getCharacter().getName().equals(sample.getName())
                     && restored.get().getPosition().equals(new WorldPosition(7, 2))
@@ -1032,6 +1084,7 @@ public final class MainActivity extends Activity {
                             : "O conteúdo restaurado divergiu do conteúdo salvo."
             ));
         } catch (RuntimeException error) {
+            results.add(new ModuleCheckScreen.Result("Banco offline v2", false, error.getMessage()));
             results.add(new ModuleCheckScreen.Result("Save SQLite", false, error.getMessage()));
         } finally {
             repository.delete(testSlot);
@@ -1040,7 +1093,7 @@ public final class MainActivity extends Activity {
         results.add(new ModuleCheckScreen.Result(
                 "Navegação e cena 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, progressão, oficina procedural, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, progressão, oficina procedural, inspetor do banco, autoverificação e cenas Canvas estão registrados na navegação."
         ));
         return results;
     }
@@ -1160,6 +1213,7 @@ public final class MainActivity extends Activity {
             case INVENTORY:
             case PROGRESSION:
             case PROCEDURAL:
+            case STORAGE:
                 showGame();
                 break;
             case GAME:

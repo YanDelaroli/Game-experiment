@@ -27,6 +27,7 @@ public final class GameScreen {
         void onOpenInventory();
         void onOpenProgression();
         void onOpenProcedural();
+        void onOpenStorage();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -133,6 +134,10 @@ public final class GameScreen {
         Button proceduralButton = UiKit.primaryButton(context, "Abrir oficina procedural");
         proceduralButton.setOnClickListener(view -> listener.onOpenProcedural());
         root.addView(proceduralButton);
+
+        Button storageButton = UiKit.primaryButton(context, "Inspecionar banco offline");
+        storageButton.setOnClickListener(view -> listener.onOpenStorage());
+        root.addView(storageButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());
