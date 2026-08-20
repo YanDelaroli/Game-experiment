@@ -15,12 +15,23 @@ public final class CharacterAvatarView extends View {
 
     public CharacterAvatarView(Context context) {
         super(context);
-        setBackground(UiKit.tintedBackground(context, UiKit.COLOR_SURFACE_ALT, UiKit.COLOR_PRIMARY_DARK, 14));
+        setBackground(UiKit.tintedBackground(
+                context,
+                UiKit.surfaceAltColor(context),
+                UiKit.primaryDarkColor(context),
+                14
+        ));
         setContentDescription("Prévia 2D da aparência do personagem");
     }
 
     public void setAppearance(Appearance appearance) {
         this.appearance = appearance;
+        setContentDescription(
+                "Aparência do personagem. Corpo " + appearance.getBodyType()
+                        + ", pele " + appearance.getSkinTone()
+                        + ", cabelo " + appearance.getHairStyle()
+                        + ", cor " + appearance.getHairColor()
+        );
         invalidate();
     }
 
@@ -58,7 +69,7 @@ public final class CharacterAvatarView extends View {
         canvas.drawRoundRect(new RectF(centerX - bodyWidth, legTop, centerX - unit * 0.15f, legTop + unit * 2.1f), unit * 0.3f, unit * 0.3f, paint);
         canvas.drawRoundRect(new RectF(centerX + unit * 0.15f, legTop, centerX + bodyWidth, legTop + unit * 2.1f), unit * 0.3f, unit * 0.3f, paint);
 
-        paint.setColor(UiKit.COLOR_PRIMARY);
+        paint.setColor(UiKit.primaryColor(getContext()));
         canvas.drawRect(centerX - bodyWidth, torso.centerY(), centerX + bodyWidth, torso.centerY() + unit * 0.25f, paint);
     }
 

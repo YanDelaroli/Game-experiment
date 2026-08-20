@@ -45,17 +45,19 @@ public final class ExplorationMapView extends View {
         this.selectedPosition = progress.getCurrentPosition();
         setClickable(true);
         setFocusable(true);
-        setBackgroundColor(Color.rgb(17, 21, 26));
-        setContentDescription("Mapa de exploração. Toque em uma célula para inspecioná-la.");
+        setBackgroundColor(UiKit.backgroundColor(context));
+        updateContentDescription();
     }
 
     public void setProgress(ExplorationProgress progress) {
         this.progress = progress;
+        updateContentDescription();
         invalidate();
     }
 
     public void setSelectedPosition(WorldPosition selectedPosition) {
         this.selectedPosition = selectedPosition;
+        updateContentDescription();
         invalidate();
     }
 
@@ -146,7 +148,7 @@ public final class ExplorationMapView extends View {
             canvas.drawCircle(centerX, centerY, radius, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(1.5f, radius * 0.16f));
-            paint.setColor(discovered ? Color.WHITE : UiKit.COLOR_MUTED);
+            paint.setColor(discovered ? Color.WHITE : UiKit.mutedColor(getContext()));
             canvas.drawCircle(centerX, centerY, radius, paint);
             paint.setStyle(Paint.Style.FILL);
 
@@ -165,7 +167,7 @@ public final class ExplorationMapView extends View {
         float top = selectedPosition.getY() * cellHeight;
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(3f, UiKit.dp(getContext(), 2)));
-        paint.setColor(UiKit.COLOR_PRIMARY);
+        paint.setColor(UiKit.primaryColor(getContext()));
         canvas.drawRoundRect(
                 new RectF(left + 2f, top + 2f, left + cellWidth - 2f, top + cellHeight - 2f),
                 5f,
@@ -192,7 +194,7 @@ public final class ExplorationMapView extends View {
         canvas.drawCircle(centerX, centerY + unit * 0.04f, unit * 0.25f, paint);
         paint.setColor(Color.parseColor(appearance.getSkinTone().getColorHex()));
         canvas.drawCircle(centerX, centerY - unit * 0.19f, unit * 0.15f, paint);
-        paint.setColor(UiKit.COLOR_PRIMARY);
+        paint.setColor(UiKit.primaryColor(getContext()));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(2f, unit * 0.06f));
         canvas.drawCircle(centerX, centerY, unit * 0.37f, paint);
@@ -230,5 +232,29 @@ public final class ExplorationMapView extends View {
             case POINT_OF_INTEREST:
             default: return "P";
         }
+    }
+
+    private void updateContentDescription() {
+        WorldPosition current = progress.getCurrentPosition();
+        StringBuilder description = new StringBuilder(
+                "Mapa de exploração. Personagem na posição "
+                        + (current.getX() + 1) + ", " + (current.getY() + 1)
+                        + ". " + progress.getDiscoveredLocationIds().size()
+                        + " locais descobertos. "
+        );
+        if (selectedPosition != null) {
+            ExplorationTile tile = map.getTile(selectedPosition);
+            description.append("Célula selecionada ")
+                    .append(selectedPosition.getX() + 1)
+                    .append(", ")
+                    .append(selectedPosition.getY() + 1)
+                    .append(", ")
+                    .append(map.getRegionAt(selectedPosition).getName())
+                    .append(", terreno ")
+                    .append(tile.getTerrain().getDisplayName())
+                    .append(". ");
+        }
+        description.append("Toque em uma célula ou use os botões de viagem abaixo.");
+        setContentDescription(description.toString());
     }
 }

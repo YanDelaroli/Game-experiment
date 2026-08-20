@@ -229,8 +229,8 @@ public final class FactionScreen {
         );
         int reputation = progress.getReputation(faction.getId());
         reputationText.setTextColor(
-                reputation >= 20 ? UiKit.COLOR_SUCCESS
-                        : reputation <= -20 ? UiKit.COLOR_DANGER : UiKit.COLOR_TEXT
+                reputation >= 20 ? UiKit.successColor(context)
+                        : reputation <= -20 ? UiKit.dangerColor(context) : UiKit.textColor(context)
         );
     }
 
@@ -339,8 +339,8 @@ public final class FactionScreen {
     private void apply(FactionResult result) {
         feedbackText.setText(result.getMessage());
         feedbackText.setTextColor(
-                !result.isAccepted() ? UiKit.COLOR_DANGER
-                        : result.isChanged() ? UiKit.COLOR_SUCCESS : UiKit.COLOR_PRIMARY
+                !result.isAccepted() ? UiKit.dangerColor(context)
+                        : result.isChanged() ? UiKit.successColor(context) : UiKit.primaryColor(context)
         );
         if (result.isChanged()) listener.onProgressChanged(result.getProgress());
         refresh();

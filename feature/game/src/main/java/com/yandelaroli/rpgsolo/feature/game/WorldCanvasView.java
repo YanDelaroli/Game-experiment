@@ -30,13 +30,14 @@ public final class WorldCanvasView extends View {
         this.appearance = appearance;
         this.listener = listener;
         setBackgroundColor(Color.rgb(20, 30, 28));
-        setContentDescription("Cena 2D de teste. Use os controles abaixo para mover o personagem.");
+        updateContentDescription();
     }
 
     public void move(int deltaX, int deltaY) {
         WorldPosition next = position.move(deltaX, deltaY, GRID_COLUMNS - 1, GRID_ROWS - 1);
         if (!next.equals(position)) {
             position = next;
+            updateContentDescription();
             invalidate();
             listener.onPositionChanged(position);
             announceForAccessibility("Posição " + (position.getX() + 1) + ", " + (position.getY() + 1));
@@ -95,7 +96,7 @@ public final class WorldCanvasView extends View {
         if (appearance.getHairStyle() != Appearance.HairStyle.SHAVED) {
             canvas.drawArc(new RectF(centerX - unit * 0.18f, centerY - unit * 0.37f, centerX + unit * 0.18f, centerY - unit * 0.02f), 180f, 180f, true, paint);
         }
-        paint.setColor(UiKit.COLOR_PRIMARY);
+        paint.setColor(UiKit.primaryColor(getContext()));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(2f, unit * 0.05f));
         canvas.drawCircle(centerX, centerY, unit * 0.38f, paint);
@@ -130,5 +131,13 @@ public final class WorldCanvasView extends View {
             paint.setColor(Color.rgb(28, 83, 49));
             canvas.drawCircle(x, y - cellHeight * 0.05f, Math.min(cellWidth, cellHeight) * 0.25f, paint);
         }
+    }
+
+    private void updateContentDescription() {
+        setContentDescription(
+                "Cena 2D do acampamento. Personagem na posição "
+                        + (position.getX() + 1) + ", " + (position.getY() + 1)
+                        + ". Use os quatro botões de movimento abaixo."
+        );
     }
 }

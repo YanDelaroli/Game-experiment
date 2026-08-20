@@ -53,7 +53,9 @@ public final class StorageScreen {
                 context,
                 report.isHealthy() ? "✓ Save e índices coerentes" : "✕ Revisão necessária"
         );
-        status.setTextColor(report.isHealthy() ? UiKit.COLOR_SUCCESS : UiKit.COLOR_DANGER);
+        status.setTextColor(
+                report.isHealthy() ? UiKit.successColor(context) : UiKit.dangerColor(context)
+        );
         root.addView(status);
 
         LinearLayout versionCard = UiKit.card(context);
@@ -92,7 +94,7 @@ public final class StorageScreen {
             issuesCard.addView(UiKit.sectionTitle(context, "Divergências"));
             for (String issue : report.getValidationIssues()) {
                 TextView text = UiKit.body(context, "• " + issue);
-                text.setTextColor(UiKit.COLOR_DANGER);
+                text.setTextColor(UiKit.dangerColor(context));
                 issuesCard.addView(text);
             }
             root.addView(issuesCard);

@@ -102,7 +102,7 @@ public final class NarrativeScreen {
         actText = UiKit.sectionTitle(context, "");
         card.addView(actText);
         speakerText = UiKit.label(context, "");
-        speakerText.setTextColor(UiKit.COLOR_PRIMARY);
+        speakerText.setTextColor(UiKit.primaryColor(context));
         card.addView(speakerText);
         dialogueText = UiKit.body(context, "");
         card.addView(dialogueText);
@@ -161,7 +161,7 @@ public final class NarrativeScreen {
         restart.setOnClickListener(view -> {
             NarrativeProgress restarted = engine.restart();
             feedbackText.setText("O ensaio foi reiniciado; personagem e exploração não foram alterados.");
-            feedbackText.setTextColor(UiKit.COLOR_TEXT);
+            feedbackText.setTextColor(UiKit.textColor(context));
             listener.onProgressChanged(restarted);
             refresh();
         });
@@ -184,8 +184,8 @@ public final class NarrativeScreen {
         feedbackText.setText(details);
         feedbackText.setTextColor(
                 !result.isAccepted() || result.getActionCheck().isPresent() && !result.isSuccessfulPath()
-                        ? UiKit.COLOR_DANGER
-                        : UiKit.COLOR_SUCCESS
+                        ? UiKit.dangerColor(context)
+                        : UiKit.successColor(context)
         );
         if (result.isAccepted()) listener.onProgressChanged(result.getProgress());
         refresh();
@@ -240,8 +240,8 @@ public final class NarrativeScreen {
                         + "\n" + definition.getDescription() + outcome
         );
         questText.setTextColor(progress.getStatus() == com.yandelaroli.rpgsolo.core.model.QuestStatus.FAILED
-                ? UiKit.COLOR_DANGER
-                : UiKit.COLOR_TEXT);
+                ? UiKit.dangerColor(context)
+                : UiKit.textColor(context));
     }
 
     private void refreshConsequences() {

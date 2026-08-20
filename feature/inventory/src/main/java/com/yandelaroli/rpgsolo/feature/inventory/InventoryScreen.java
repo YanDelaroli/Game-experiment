@@ -196,7 +196,9 @@ public final class InventoryScreen {
                         + "/" + weight(engine.getMaximumCarryWeightGrams())
                         + (engine.isOverCapacity() ? " • SOBRECARGA" : "")
         );
-        summaryText.setTextColor(engine.isOverCapacity() ? UiKit.COLOR_DANGER : UiKit.COLOR_TEXT);
+        summaryText.setTextColor(
+                engine.isOverCapacity() ? UiKit.dangerColor(context) : UiKit.textColor(context)
+        );
         resourceText.setText(
                 "Vida " + engine.getCharacter().getCurrentHealth() + "/"
                         + engine.getCharacter().getMaxHealth()
@@ -354,7 +356,9 @@ public final class InventoryScreen {
                             + (rejected > 0 ? " • " + rejected + " recusado(s) por limite" : "")
                             + "."
         );
-        feedbackText.setTextColor(rejected > 0 ? UiKit.COLOR_DANGER : UiKit.COLOR_SUCCESS);
+        feedbackText.setTextColor(
+                rejected > 0 ? UiKit.dangerColor(context) : UiKit.successColor(context)
+        );
         refresh();
     }
 
@@ -364,22 +368,22 @@ public final class InventoryScreen {
         int nextEnergy = Math.max(0, current.getCurrentEnergy() - 4);
         if (nextHealth == current.getCurrentHealth() && nextEnergy == current.getCurrentEnergy()) {
             feedbackText.setText("O personagem já está sem vida e energia para este ensaio.");
-            feedbackText.setTextColor(UiKit.COLOR_PRIMARY);
+            feedbackText.setTextColor(UiKit.primaryColor(context));
             return;
         }
         CharacterProfile worn = current.withResources(nextHealth, nextEnergy);
         engine = InventoryDemoFactory.createEngine(engine.getProgress(), worn);
         notifyStateChanged();
         feedbackText.setText("Desgaste simulado: agora os dois consumíveis podem ser testados.");
-        feedbackText.setTextColor(UiKit.COLOR_SUCCESS);
+        feedbackText.setTextColor(UiKit.successColor(context));
         refresh();
     }
 
     private void apply(InventoryResult result) {
         feedbackText.setText(result.getMessage());
         feedbackText.setTextColor(
-                !result.isAccepted() ? UiKit.COLOR_DANGER
-                        : result.isChanged() ? UiKit.COLOR_SUCCESS : UiKit.COLOR_PRIMARY
+                !result.isAccepted() ? UiKit.dangerColor(context)
+                        : result.isChanged() ? UiKit.successColor(context) : UiKit.primaryColor(context)
         );
         if (result.isChanged()) notifyStateChanged();
         refresh();

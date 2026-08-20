@@ -298,9 +298,11 @@ public final class NpcScreen {
     private void apply(NpcRelationshipResult result) {
         feedbackText.setText(result.getMessage());
         feedbackText.setTextColor(result.isAccepted()
-                ? result.isChanged() ? result.getApprovalDelta() < 0 ? UiKit.COLOR_DANGER : UiKit.COLOR_SUCCESS
-                    : UiKit.COLOR_PRIMARY
-                : UiKit.COLOR_DANGER);
+                ? result.isChanged()
+                    ? result.getApprovalDelta() < 0
+                        ? UiKit.dangerColor(context) : UiKit.successColor(context)
+                    : UiKit.primaryColor(context)
+                : UiKit.dangerColor(context));
         if (result.isChanged()) listener.onProgressChanged(result.getProgress());
         refresh();
     }
@@ -314,9 +316,11 @@ public final class NpcScreen {
     }
 
     private int statusColor(CompanionStatus status) {
-        if (status == CompanionStatus.LEFT || status == CompanionStatus.BETRAYED) return UiKit.COLOR_DANGER;
-        if (status == CompanionStatus.HELPING) return UiKit.COLOR_SUCCESS;
-        return UiKit.COLOR_TEXT;
+        if (status == CompanionStatus.LEFT || status == CompanionStatus.BETRAYED) {
+            return UiKit.dangerColor(context);
+        }
+        if (status == CompanionStatus.HELPING) return UiKit.successColor(context);
+        return UiKit.textColor(context);
     }
 
     private String signed(int value) {

@@ -31,6 +31,10 @@ import com.yandelaroli.rpgsolo.core.inventory.InventoryBonuses;
 import com.yandelaroli.rpgsolo.core.inventory.InventoryDemoFactory;
 import com.yandelaroli.rpgsolo.core.inventory.InventoryEngine;
 import com.yandelaroli.rpgsolo.core.inventory.InventoryResult;
+import com.yandelaroli.rpgsolo.core.journal.QuestJournal;
+import com.yandelaroli.rpgsolo.core.journal.QuestJournalAssembler;
+import com.yandelaroli.rpgsolo.core.journal.QuestJournalFilter;
+import com.yandelaroli.rpgsolo.core.journal.QuestJournalScope;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
@@ -76,7 +80,9 @@ import com.yandelaroli.rpgsolo.core.procedural.GeneratedContent;
 import com.yandelaroli.rpgsolo.core.procedural.GenerationContext;
 import com.yandelaroli.rpgsolo.core.procedural.ProceduralBiome;
 import com.yandelaroli.rpgsolo.core.procedural.ProceduralEngine;
+import com.yandelaroli.rpgsolo.core.ui.UiAccessibilitySettings;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
+import com.yandelaroli.rpgsolo.core.ui.UiPreferences;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryDemoFactory;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine;
 import com.yandelaroli.rpgsolo.core.world.WorldMemoryUpdate;
@@ -87,12 +93,14 @@ import com.yandelaroli.rpgsolo.feature.exploration.ExplorationScreen;
 import com.yandelaroli.rpgsolo.feature.faction.FactionScreen;
 import com.yandelaroli.rpgsolo.feature.game.GameScreen;
 import com.yandelaroli.rpgsolo.feature.inventory.InventoryScreen;
+import com.yandelaroli.rpgsolo.feature.journal.QuestJournalScreen;
 import com.yandelaroli.rpgsolo.feature.menu.MainMenuScreen;
 import com.yandelaroli.rpgsolo.feature.narrative.NarrativeScreen;
 import com.yandelaroli.rpgsolo.feature.npc.NpcScreen;
 import com.yandelaroli.rpgsolo.feature.progression.ProgressionScreen;
 import com.yandelaroli.rpgsolo.feature.procedural.ProceduralScreen;
 import com.yandelaroli.rpgsolo.feature.rules.RulesScreen;
+import com.yandelaroli.rpgsolo.feature.settings.InterfaceSettingsScreen;
 import com.yandelaroli.rpgsolo.feature.world.WorldMemoryScreen;
 import com.yandelaroli.rpgsolo.feature.storage.StorageScreen;
 
@@ -108,22 +116,25 @@ import java.util.function.Supplier;
 public final class MainActivity extends Activity {
     private enum Screen {
         MENU, CREATION, GAME, SHEET, RULES, COMBAT, EXPLORATION, NARRATIVE,
-        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, PROGRESSION, PROCEDURAL, STORAGE, CHECKS
+        WORLD_MEMORY, NPCS, FACTIONS, INVENTORY, PROGRESSION, PROCEDURAL, STORAGE,
+        JOURNAL, SETTINGS, CHECKS
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService storageExecutor = Executors.newSingleThreadExecutor();
     private SQLiteSaveGameRepository repository;
+    private UiPreferences uiPreferences;
     private SaveGame activeSave;
     private Screen currentScreen = Screen.MENU;
     private int navigationToken = 0;
     private Runnable pendingAutosave;
+    private boolean settingsReturnToGame;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(UiKit.COLOR_BACKGROUND);
-        getWindow().setNavigationBarColor(UiKit.COLOR_BACKGROUND);
+        uiPreferences = new UiPreferences(this);
+        updateSystemBarColors();
         repository = new SQLiteSaveGameRepository(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -185,6 +196,9 @@ public final class MainActivity extends Activity {
                         @Override public void onContinueGame() { continueGame(); }
                         @Override public void onDeleteSave() { confirmDeleteSave(); }
                         @Override public void onRunModuleChecks() { runModuleChecks(); }
+                        @Override public void onOpenInterfaceSettings() {
+                            showInterfaceSettings(false);
+                        }
                     }));
                 }
         );
@@ -324,6 +338,16 @@ public final class MainActivity extends Activity {
             @Override
             public void onOpenStorage() {
                 showStorage();
+            }
+
+            @Override
+            public void onOpenQuestJournal() {
+                showQuestJournal();
+            }
+
+            @Override
+            public void onOpenInterfaceSettings() {
+                showInterfaceSettings(true);
             }
 
             @Override
@@ -581,6 +605,58 @@ public final class MainActivity extends Activity {
                     ));
                 }
         );
+    }
+
+    private void showQuestJournal() {
+        if (activeSave == null) return;
+        currentScreen = Screen.JOURNAL;
+        navigationToken++;
+        QuestJournal journal = new QuestJournalAssembler().assemble(activeSave);
+        displayScreen(new QuestJournalScreen(this, journal).create(
+                new QuestJournalScreen.Listener() {
+                    @Override public void onBackToGame() { showGame(); }
+                    @Override public void onBackToMenu() {
+                        saveNow(MainActivity.this::showMainMenu);
+                    }
+                }
+        ));
+    }
+
+    private void showInterfaceSettings(boolean returnToGame) {
+        settingsReturnToGame = returnToGame && activeSave != null;
+        currentScreen = Screen.SETTINGS;
+        navigationToken++;
+        displayScreen(InterfaceSettingsScreen.create(
+                this,
+                uiPreferences.load(),
+                new InterfaceSettingsScreen.Listener() {
+                    @Override
+                    public void onSettingsChanged(UiAccessibilitySettings settings) {
+                        uiPreferences.save(settings);
+                        updateSystemBarColors();
+                        showInterfaceSettings(settingsReturnToGame);
+                    }
+
+                    @Override
+                    public void onBack() {
+                        leaveInterfaceSettings();
+                    }
+                }
+        ));
+    }
+
+    private void leaveInterfaceSettings() {
+        if (settingsReturnToGame && activeSave != null) {
+            showGame();
+        } else {
+            showMainMenu();
+        }
+    }
+
+    private void updateSystemBarColors() {
+        int background = UiKit.backgroundColor(this);
+        getWindow().setStatusBarColor(background);
+        getWindow().setNavigationBarColor(background);
     }
 
     private void confirmDeleteSave() {
@@ -1035,6 +1111,34 @@ public final class MainActivity extends Activity {
                 .withCharacter(progressedCharacter)
                 .withInventoryProgress(inventoryProgress)
                 .withProceduralProgress(proceduralProgress);
+
+        QuestJournal questJournal = new QuestJournalAssembler().assemble(testSave);
+        UiAccessibilitySettings defaultInterface = UiAccessibilitySettings.defaults();
+        UiAccessibilitySettings accessibleInterface = defaultInterface
+                .withTextScale(UiAccessibilitySettings.TextScale.EXTRA_LARGE)
+                .withHighContrast(true);
+        boolean interfacePassed = questJournal.getTotalCount() >= 3
+                && questJournal.getEntries().stream().anyMatch(
+                    entry -> entry.getScope() == QuestJournalScope.NARRATIVE
+                )
+                && questJournal.getEntries().stream().anyMatch(
+                    entry -> entry.getScope() == QuestJournalScope.WORLD
+                )
+                && questJournal.getEntries().stream().anyMatch(
+                    entry -> entry.getScope() == QuestJournalScope.FACTION
+                )
+                && !questJournal.filter(QuestJournalFilter.RESOLVED).isEmpty()
+                && defaultInterface.getTextScale() == UiAccessibilitySettings.TextScale.STANDARD
+                && !defaultInterface.isHighContrast()
+                && accessibleInterface.getTextMultiplier() == 1.30f
+                && accessibleInterface.isHighContrast();
+        results.add(new ModuleCheckScreen.Result(
+                "Interface consolidada e acessibilidade",
+                interfacePassed,
+                interfacePassed
+                        ? "Diário unificado, filtros, escalas de texto e alto contraste foram validados sem alterar o save."
+                        : "O diário ou as preferências de acessibilidade divergiram do estado esperado."
+        ));
         try {
             repository.save(testSave);
             OfflineStorageReport storageReport = repository.inspect(testSlot);
@@ -1091,9 +1195,9 @@ public final class MainActivity extends Activity {
         }
 
         results.add(new ModuleCheckScreen.Result(
-                "Navegação e cena 2D",
+                "Navegação e cenas 2D",
                 true,
-                "Menu, criação, ficha, regras, combate, exploração, narrativa, memória, NPCs, facções, inventário, progressão, oficina procedural, inspetor do banco, autoverificação e cenas Canvas estão registrados na navegação."
+                "Menu, criação, acampamento, ficha, regras, combate, exploração, narrativa, diário, memória, NPCs, facções, inventário, progressão, oficina procedural, banco, acessibilidade e autoverificação estão registrados na navegação."
         ));
         return results;
     }
@@ -1214,7 +1318,11 @@ public final class MainActivity extends Activity {
             case PROGRESSION:
             case PROCEDURAL:
             case STORAGE:
+            case JOURNAL:
                 showGame();
+                break;
+            case SETTINGS:
+                leaveInterfaceSettings();
                 break;
             case GAME:
                 saveNow(this::showMainMenu);

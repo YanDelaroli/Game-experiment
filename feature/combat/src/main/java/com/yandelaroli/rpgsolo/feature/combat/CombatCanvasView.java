@@ -33,17 +33,19 @@ public final class CombatCanvasView extends View {
         this.listener = listener;
         setClickable(true);
         setFocusable(true);
-        setBackgroundColor(Color.rgb(27, 30, 35));
-        setContentDescription("Arena de combate em grade. Toque em um inimigo para selecioná-lo.");
+        setBackgroundColor(UiKit.backgroundColor(context));
+        updateContentDescription();
     }
 
     public void setEngine(CombatEngine engine) {
         this.engine = engine;
+        updateContentDescription();
         invalidate();
     }
 
     public void setSelectedUnitId(String selectedUnitId) {
         this.selectedUnitId = selectedUnitId;
+        updateContentDescription();
         invalidate();
     }
 
@@ -127,7 +129,7 @@ public final class CombatCanvasView extends View {
         if (unit.getId().equals(selectedUnitId)) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(3f, size * 0.07f));
-            paint.setColor(UiKit.COLOR_PRIMARY);
+            paint.setColor(UiKit.primaryColor(getContext()));
             canvas.drawRoundRect(
                     new RectF(left + 3f, top + 3f, left + cellWidth - 3f, top + cellHeight - 3f),
                     size * 0.12f,
@@ -163,7 +165,11 @@ public final class CombatCanvasView extends View {
         paint.setColor(Color.rgb(47, 28, 28));
         canvas.drawRoundRect(new RectF(barLeft, barTop, barRight, barTop + barHeight), barHeight, barHeight, paint);
         float healthRatio = unit.getHealth() / (float) unit.getMaxHealth();
-        paint.setColor(unit.getTeam() == CombatTeam.PLAYER ? UiKit.COLOR_SUCCESS : Color.rgb(201, 73, 67));
+        paint.setColor(
+                unit.getTeam() == CombatTeam.PLAYER
+                        ? UiKit.successColor(getContext())
+                        : Color.rgb(201, 73, 67)
+        );
         canvas.drawRoundRect(
                 new RectF(barLeft, barTop, barLeft + (barRight - barLeft) * healthRatio, barTop + barHeight),
                 barHeight,
@@ -227,5 +233,28 @@ public final class CombatCanvasView extends View {
         String[] words = name.trim().split("\\s+");
         if (words.length == 1) return words[0].substring(0, 1).toUpperCase();
         return (words[0].substring(0, 1) + words[words.length - 1].substring(0, 1)).toUpperCase();
+    }
+
+    private void updateContentDescription() {
+        StringBuilder description = new StringBuilder(
+                "Arena de combate em grade. Rodada " + engine.getRound() + ", "
+                        + engine.getPhase().getDisplayName() + ". "
+        );
+        for (CombatUnit unit : engine.getUnits()) {
+            if (!unit.isAlive()) continue;
+            description.append(unit.getName())
+                    .append(" na posição ")
+                    .append(unit.getPosition().getX() + 1)
+                    .append(", ")
+                    .append(unit.getPosition().getY() + 1)
+                    .append(", vida ")
+                    .append(unit.getHealth())
+                    .append(" de ")
+                    .append(unit.getMaxHealth());
+            if (unit.getId().equals(selectedUnitId)) description.append(", selecionado");
+            description.append(". ");
+        }
+        description.append("Toque em um inimigo ou use os botões abaixo.");
+        setContentDescription(description.toString());
     }
 }

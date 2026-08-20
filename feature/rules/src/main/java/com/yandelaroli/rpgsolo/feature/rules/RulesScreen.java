@@ -126,8 +126,9 @@ public final class RulesScreen {
         for (ActionCondition condition : ActionCondition.values()) {
             CheckBox input = new CheckBox(context);
             input.setText(condition + " — " + condition.getDescription());
-            input.setTextColor(UiKit.COLOR_TEXT);
-            input.setTextSize(14);
+            input.setTextColor(UiKit.textColor(context));
+            input.setTextSize(UiKit.scaledSp(context, 14));
+            input.setMinHeight(UiKit.dp(context, 48));
             input.setPadding(0, UiKit.dp(context, 3), 0, UiKit.dp(context, 3));
             input.setOnCheckedChangeListener((button, checked) -> refreshPreview());
             conditionInputs.put(condition, input);
@@ -135,7 +136,12 @@ public final class RulesScreen {
         }
 
         previewText = UiKit.body(context, "");
-        previewText.setBackground(UiKit.tintedBackground(context, UiKit.COLOR_SURFACE_ALT, UiKit.COLOR_PRIMARY_DARK, 8));
+        previewText.setBackground(UiKit.tintedBackground(
+                context,
+                UiKit.surfaceAltColor(context),
+                UiKit.primaryDarkColor(context),
+                8
+        ));
         int padding = UiKit.dp(context, 12);
         previewText.setPadding(padding, padding, padding, padding);
         LinearLayout.LayoutParams previewParams = UiKit.matchWrap();
@@ -183,7 +189,7 @@ public final class RulesScreen {
         card.addView(dieSpinner);
 
         TextView output = UiKit.title(context, "—");
-        output.setTextColor(UiKit.COLOR_PRIMARY);
+        output.setTextColor(UiKit.primaryColor(context));
         card.addView(output);
 
         Button rollDieButton = UiKit.secondaryButton(context, "Rolar dado livre");
@@ -217,7 +223,11 @@ public final class RulesScreen {
         );
         ActionCheckResult result = ruleEngine.resolve(request);
         resultTitle.setText(result.getOutcome().getDisplayName());
-        resultTitle.setTextColor(result.getOutcome().isSuccess() ? UiKit.COLOR_SUCCESS : UiKit.COLOR_DANGER);
+        resultTitle.setTextColor(
+                result.getOutcome().isSuccess()
+                        ? UiKit.successColor(context)
+                        : UiKit.dangerColor(context)
+        );
 
         StringBuilder detail = new StringBuilder();
         detail.append("d20: ").append(result.getNaturalRoll()).append('\n');

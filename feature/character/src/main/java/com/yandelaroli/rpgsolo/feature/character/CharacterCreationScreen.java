@@ -155,11 +155,13 @@ public final class CharacterCreationScreen {
             row.addView(label);
 
             Button minus = smallButton("−");
+            minus.setContentDescription("Diminuir " + attribute.getDisplayName());
             TextView value = UiKit.body(context, "1");
             value.setGravity(Gravity.CENTER);
-            value.setTextSize(18);
+            value.setTextSize(UiKit.scaledSp(context, 18));
             value.setLayoutParams(new LinearLayout.LayoutParams(UiKit.dp(context, 42), ViewGroup.LayoutParams.WRAP_CONTENT));
             Button plus = smallButton("+");
+            plus.setContentDescription("Aumentar " + attribute.getDisplayName());
 
             minus.setOnClickListener(view -> changeAttribute(attribute, -1));
             plus.setOnClickListener(view -> changeAttribute(attribute, 1));
@@ -186,8 +188,9 @@ public final class CharacterCreationScreen {
         for (Skill skill : Skill.values()) {
             CheckBox checkBox = new CheckBox(context);
             checkBox.setText(skill.getDisplayName() + "  •  " + skill.getGoverningAttribute().getDisplayName());
-            checkBox.setTextColor(UiKit.COLOR_TEXT);
-            checkBox.setTextSize(15);
+            checkBox.setTextColor(UiKit.textColor(context));
+            checkBox.setTextSize(UiKit.scaledSp(context, 15));
+            checkBox.setMinHeight(UiKit.dp(context, 48));
             checkBox.setPadding(0, UiKit.dp(context, 3), 0, UiKit.dp(context, 3));
             checkBox.setOnCheckedChangeListener((button, checked) -> {
                 if (checked && selectedSkills.size() >= CharacterBuilder.TRAINED_SKILL_COUNT) {
@@ -274,7 +277,9 @@ public final class CharacterCreationScreen {
         }
         int remaining = pointsRemaining();
         remainingPoints.setText("Pontos restantes: " + remaining + " de " + CharacterBuilder.ATTRIBUTE_POINTS_TO_SPEND);
-        remainingPoints.setTextColor(remaining == 0 ? UiKit.COLOR_SUCCESS : UiKit.COLOR_TEXT);
+        remainingPoints.setTextColor(
+                remaining == 0 ? UiKit.successColor(context) : UiKit.textColor(context)
+        );
     }
 
     private int pointsRemaining() {
@@ -311,7 +316,14 @@ public final class CharacterCreationScreen {
         parent.addView(UiKit.label(context, label));
         Spinner spinner = new Spinner(context);
         spinner.setAdapter(new LabelSpinnerAdapter<>(context, Arrays.asList(values)));
-        spinner.setBackground(UiKit.tintedBackground(context, UiKit.COLOR_SURFACE_ALT, UiKit.COLOR_PRIMARY_DARK, 8));
+        spinner.setBackground(UiKit.tintedBackground(
+                context,
+                UiKit.surfaceAltColor(context),
+                UiKit.primaryDarkColor(context),
+                8
+        ));
+        spinner.setContentDescription(label);
+        spinner.setMinimumHeight(UiKit.dp(context, 48));
         spinner.setLayoutParams(UiKit.matchWrap());
         parent.addView(spinner);
         return spinner;
@@ -319,7 +331,7 @@ public final class CharacterCreationScreen {
 
     private Button smallButton(String text) {
         Button button = UiKit.secondaryButton(context, text);
-        button.setTextSize(20);
+        button.setTextSize(UiKit.scaledSp(context, 20));
         button.setLayoutParams(new LinearLayout.LayoutParams(UiKit.dp(context, 48), UiKit.dp(context, 48)));
         return button;
     }
@@ -328,8 +340,9 @@ public final class CharacterCreationScreen {
         RadioButton button = new RadioButton(context);
         button.setId(View.generateViewId());
         button.setText(text);
-        button.setTextColor(UiKit.COLOR_TEXT);
-        button.setTextSize(14);
+        button.setTextColor(UiKit.textColor(context));
+        button.setTextSize(UiKit.scaledSp(context, 14));
+        button.setMinHeight(UiKit.dp(context, 48));
         button.setPadding(0, UiKit.dp(context, 5), 0, UiKit.dp(context, 5));
         return button;
     }
