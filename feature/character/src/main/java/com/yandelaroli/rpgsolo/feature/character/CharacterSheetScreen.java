@@ -60,7 +60,7 @@ public final class CharacterSheetScreen {
                     "Experiência",
                     character.getExperience(),
                     character.getExperienceForNextLevel(),
-                    UiKit.COLOR_PRIMARY
+                    UiKit.primaryColor(context)
             ));
         }
         progression.addView(UiKit.muted(
@@ -115,7 +115,7 @@ public final class CharacterSheetScreen {
         traits.addView(UiKit.muted(context, character.getFlaw().getDescription()));
         root.addView(traits);
 
-        Button gameButton = UiKit.primaryButton(context, "Voltar à cena 2D");
+        Button gameButton = UiKit.primaryButton(context, "Voltar ao acampamento");
         gameButton.setOnClickListener(view -> listener.onBackToGame());
         root.addView(gameButton);
         Button menuButton = UiKit.secondaryButton(context, "Salvar e voltar ao menu");
@@ -139,7 +139,7 @@ public final class CharacterSheetScreen {
         bar.setMax(Math.max(1, maximum));
         bar.setProgress(Math.max(0, current));
         bar.setProgressTintList(ColorStateList.valueOf(color));
-        bar.setProgressBackgroundTintList(ColorStateList.valueOf(UiKit.COLOR_SURFACE_ALT));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(UiKit.surfaceAltColor(context)));
         bar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(context, 10)));
         wrapper.addView(bar);
         return wrapper;

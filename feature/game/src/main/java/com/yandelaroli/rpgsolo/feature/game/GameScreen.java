@@ -28,6 +28,8 @@ public final class GameScreen {
         void onOpenProgression();
         void onOpenProcedural();
         void onOpenStorage();
+        void onOpenQuestJournal();
+        void onOpenInterfaceSettings();
         void onSaveRequested();
         void onBackToMenu();
     }
@@ -37,9 +39,9 @@ public final class GameScreen {
     public static View create(Context context, SaveGame saveGame, Listener listener) {
         ScrollView scroll = UiKit.scrollScreen(context);
         LinearLayout root = UiKit.verticalContainer(context);
-        root.setPadding(UiKit.dp(context, 12), UiKit.dp(context, 12), UiKit.dp(context, 12), UiKit.dp(context, 24));
+        root.setPadding(UiKit.dp(context, 16), UiKit.dp(context, 12), UiKit.dp(context, 16), UiKit.dp(context, 24));
 
-        root.addView(UiKit.title(context, "Acampamento de teste"));
+        root.addView(UiKit.title(context, "Acampamento"));
         TextView status = UiKit.subtitle(
                 context,
                 saveGame.getCharacter().getName() + " • Vida "
@@ -64,12 +66,13 @@ public final class GameScreen {
                 "Posição: " + (saveGame.getPosition().getX() + 1) + ", " + (saveGame.getPosition().getY() + 1)
         );
         positionText.setGravity(Gravity.CENTER_HORIZONTAL);
+        positionText.setContentDescription(positionText.getText());
         root.addView(positionText);
 
         LinearLayout controls = new LinearLayout(context);
         controls.setOrientation(LinearLayout.VERTICAL);
         controls.setGravity(Gravity.CENTER_HORIZONTAL);
-        Button up = directionButton(context, "▲");
+        Button up = directionButton(context, "▲", "Mover para cima");
         up.setOnClickListener(view -> {
             world.move(0, -1);
             updatePositionLabel(positionText, world, saveGame, 0, -1);
@@ -78,9 +81,9 @@ public final class GameScreen {
 
         LinearLayout middle = new LinearLayout(context);
         middle.setGravity(Gravity.CENTER);
-        Button left = directionButton(context, "◀");
-        Button down = directionButton(context, "▼");
-        Button right = directionButton(context, "▶");
+        Button left = directionButton(context, "◀", "Mover para a esquerda");
+        Button down = directionButton(context, "▼", "Mover para baixo");
+        Button right = directionButton(context, "▶", "Mover para a direita");
         left.setOnClickListener(view -> {
             world.move(-1, 0);
             updatePositionLabel(positionText, world, saveGame, -1, 0);
@@ -100,72 +103,93 @@ public final class GameScreen {
         root.addView(controls);
 
         LinearLayout noteCard = UiKit.card(context);
-        noteCard.addView(UiKit.body(context, "Este acampamento preserva a cena 2D dos primeiros módulos. O mapa regional, os locais e os eventos de viagem agora ficam na tela de exploração."));
+        noteCard.addView(UiKit.body(context, "Use este painel para acessar os sistemas da jornada. O mapa regional e os eventos de viagem ficam em Exploração."));
         root.addView(noteCard);
 
+        LinearLayout journeyCard = UiKit.card(context);
+        journeyCard.addView(UiKit.sectionTitle(context, "Jornada"));
         Button explorationButton = UiKit.primaryButton(context, "Explorar o mapa da Fronteira");
         explorationButton.setOnClickListener(view -> listener.onOpenExploration());
-        root.addView(explorationButton);
+        journeyCard.addView(explorationButton);
 
         Button narrativeButton = UiKit.primaryButton(context, "Iniciar o ensaio narrativo");
         narrativeButton.setOnClickListener(view -> listener.onOpenNarrative());
-        root.addView(narrativeButton);
+        journeyCard.addView(narrativeButton);
 
-        Button worldMemoryButton = UiKit.primaryButton(context, "Abrir a memória do mundo");
-        worldMemoryButton.setOnClickListener(view -> listener.onOpenWorldMemory());
-        root.addView(worldMemoryButton);
-
-        Button npcButton = UiKit.primaryButton(context, "Conhecer NPCs e companheiros");
-        npcButton.setOnClickListener(view -> listener.onOpenNpcs());
-        root.addView(npcButton);
-
-        Button factionButton = UiKit.primaryButton(context, "Abrir facções e política");
-        factionButton.setOnClickListener(view -> listener.onOpenFactions());
-        root.addView(factionButton);
-
-        Button inventoryButton = UiKit.primaryButton(context, "Abrir inventário e equipamentos");
-        inventoryButton.setOnClickListener(view -> listener.onOpenInventory());
-        root.addView(inventoryButton);
-
-        Button progressionButton = UiKit.primaryButton(context, "Evoluir personagem");
-        progressionButton.setOnClickListener(view -> listener.onOpenProgression());
-        root.addView(progressionButton);
-
-        Button proceduralButton = UiKit.primaryButton(context, "Abrir oficina procedural");
-        proceduralButton.setOnClickListener(view -> listener.onOpenProcedural());
-        root.addView(proceduralButton);
-
-        Button storageButton = UiKit.primaryButton(context, "Inspecionar banco offline");
-        storageButton.setOnClickListener(view -> listener.onOpenStorage());
-        root.addView(storageButton);
+        Button journalButton = UiKit.primaryButton(context, "Abrir diário de missões");
+        journalButton.setOnClickListener(view -> listener.onOpenQuestJournal());
+        journeyCard.addView(journalButton);
 
         Button combatButton = UiKit.secondaryButton(context, "Entrar na arena de combate");
         combatButton.setOnClickListener(view -> listener.onOpenCombat());
-        root.addView(combatButton);
+        journeyCard.addView(combatButton);
+        root.addView(journeyCard);
 
+        LinearLayout worldCard = UiKit.card(context);
+        worldCard.addView(UiKit.sectionTitle(context, "Mundo e relações"));
+        Button worldMemoryButton = UiKit.primaryButton(context, "Abrir a memória do mundo");
+        worldMemoryButton.setOnClickListener(view -> listener.onOpenWorldMemory());
+        worldCard.addView(worldMemoryButton);
+
+        Button npcButton = UiKit.primaryButton(context, "Conhecer NPCs e companheiros");
+        npcButton.setOnClickListener(view -> listener.onOpenNpcs());
+        worldCard.addView(npcButton);
+
+        Button factionButton = UiKit.primaryButton(context, "Abrir facções e política");
+        factionButton.setOnClickListener(view -> listener.onOpenFactions());
+        worldCard.addView(factionButton);
+
+        Button proceduralButton = UiKit.secondaryButton(context, "Abrir oficina procedural");
+        proceduralButton.setOnClickListener(view -> listener.onOpenProcedural());
+        worldCard.addView(proceduralButton);
+        root.addView(worldCard);
+
+        LinearLayout characterCard = UiKit.card(context);
+        characterCard.addView(UiKit.sectionTitle(context, "Personagem"));
+        Button inventoryButton = UiKit.primaryButton(context, "Abrir inventário e equipamentos");
+        inventoryButton.setOnClickListener(view -> listener.onOpenInventory());
+        characterCard.addView(inventoryButton);
+
+        Button progressionButton = UiKit.primaryButton(context, "Evoluir personagem");
+        progressionButton.setOnClickListener(view -> listener.onOpenProgression());
+        characterCard.addView(progressionButton);
+
+        Button sheetButton = UiKit.secondaryButton(context, "Abrir ficha do personagem");
+        sheetButton.setOnClickListener(view -> listener.onOpenCharacterSheet());
+        characterCard.addView(sheetButton);
+        root.addView(characterCard);
+
+        LinearLayout systemCard = UiKit.card(context);
+        systemCard.addView(UiKit.sectionTitle(context, "Sistema"));
         Button rulesButton = UiKit.secondaryButton(context, "Testar ações e dados");
         rulesButton.setOnClickListener(view -> listener.onOpenRules());
-        root.addView(rulesButton);
+        systemCard.addView(rulesButton);
 
-        Button sheetButton = UiKit.secondaryButton(context, "Abrir ficha");
-        sheetButton.setOnClickListener(view -> listener.onOpenCharacterSheet());
-        root.addView(sheetButton);
+        Button storageButton = UiKit.secondaryButton(context, "Inspecionar banco offline");
+        storageButton.setOnClickListener(view -> listener.onOpenStorage());
+        systemCard.addView(storageButton);
+
+        Button interfaceButton = UiKit.secondaryButton(context, "Interface e acessibilidade");
+        interfaceButton.setOnClickListener(view -> listener.onOpenInterfaceSettings());
+        systemCard.addView(interfaceButton);
 
         Button saveButton = UiKit.secondaryButton(context, "Salvar agora");
         saveButton.setOnClickListener(view -> listener.onSaveRequested());
-        root.addView(saveButton);
+        systemCard.addView(saveButton);
 
         Button menuButton = UiKit.secondaryButton(context, "Salvar e voltar ao menu");
         menuButton.setOnClickListener(view -> listener.onBackToMenu());
-        root.addView(menuButton);
+        systemCard.addView(menuButton);
+        root.addView(systemCard);
 
         scroll.addView(root);
         return scroll;
     }
 
-    private static Button directionButton(Context context, String text) {
+    private static Button directionButton(Context context, String text, String contentDescription) {
         Button button = UiKit.secondaryButton(context, text);
-        button.setTextSize(20);
+        button.setTextSize(UiKit.scaledSp(context, 20));
+        button.setContentDescription(contentDescription);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(UiKit.dp(context, 62), UiKit.dp(context, 54));
         params.setMargins(UiKit.dp(context, 3), UiKit.dp(context, 2), UiKit.dp(context, 3), UiKit.dp(context, 2));
         button.setLayoutParams(params);

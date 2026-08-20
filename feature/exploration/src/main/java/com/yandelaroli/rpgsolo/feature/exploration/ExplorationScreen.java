@@ -206,7 +206,9 @@ public final class ExplorationScreen {
     private void travel(int deltaX, int deltaY) {
         TravelResult result = engine.move(deltaX, deltaY);
         feedbackText.setText(result.getMessage());
-        feedbackText.setTextColor(result.isAccepted() ? UiKit.COLOR_TEXT : UiKit.COLOR_DANGER);
+        feedbackText.setTextColor(
+                result.isAccepted() ? UiKit.textColor(context) : UiKit.dangerColor(context)
+        );
         if (result.isAccepted()) {
             selectedPosition = engine.getProgress().getCurrentPosition();
             listener.onProgressChanged(engine.getProgress());
@@ -221,7 +223,7 @@ public final class ExplorationScreen {
             eventText.setTextColor(eventColor(event.get()));
         } else if (result.isAccepted()) {
             eventText.setText("Nenhum evento ocorreu nesta etapa.");
-            eventText.setTextColor(UiKit.COLOR_MUTED);
+            eventText.setTextColor(UiKit.mutedColor(context));
         }
         refresh();
     }
@@ -238,14 +240,14 @@ public final class ExplorationScreen {
         );
         if (!location.isPresent()) {
             feedbackText.setText("Não há um local para examinar nesta célula.");
-            feedbackText.setTextColor(UiKit.COLOR_MUTED);
+            feedbackText.setTextColor(UiKit.mutedColor(context));
             return;
         }
         feedbackText.setText(
                 location.get().getType().getDisplayName() + " — " + location.get().getName()
                         + "\n" + location.get().getDescription()
         );
-        feedbackText.setTextColor(UiKit.COLOR_TEXT);
+        feedbackText.setTextColor(UiKit.textColor(context));
     }
 
     private void refresh() {
@@ -324,7 +326,8 @@ public final class ExplorationScreen {
 
     private Button directionButton(String text) {
         Button button = UiKit.secondaryButton(context, text);
-        button.setTextSize(20);
+        button.setTextSize(UiKit.scaledSp(context, 20));
+        button.setContentDescription(directionDescription(text));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 UiKit.dp(context, 62),
                 UiKit.dp(context, 54)
@@ -336,11 +339,21 @@ public final class ExplorationScreen {
 
     private int eventColor(TravelEvent event) {
         switch (event.getType()) {
-            case HAZARD: return UiKit.COLOR_DANGER;
-            case OPPORTUNITY: return UiKit.COLOR_SUCCESS;
-            case DISCOVERY: return UiKit.COLOR_PRIMARY;
+            case HAZARD: return UiKit.dangerColor(context);
+            case OPPORTUNITY: return UiKit.successColor(context);
+            case DISCOVERY: return UiKit.primaryColor(context);
             case ENCOUNTER:
-            default: return UiKit.COLOR_TEXT;
+            default: return UiKit.textColor(context);
+        }
+    }
+
+    private String directionDescription(String arrow) {
+        switch (arrow) {
+            case "▲": return "Viajar para cima";
+            case "▼": return "Viajar para baixo";
+            case "◀": return "Viajar para a esquerda";
+            case "▶": return "Viajar para a direita";
+            default: return "Viajar";
         }
     }
 

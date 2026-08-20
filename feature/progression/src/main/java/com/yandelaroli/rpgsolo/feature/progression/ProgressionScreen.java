@@ -310,8 +310,8 @@ public final class ProgressionScreen {
     private void apply(ProgressionResult result) {
         feedbackText.setText(result.getMessage());
         feedbackText.setTextColor(
-                !result.isAccepted() ? UiKit.COLOR_DANGER
-                        : result.isChanged() ? UiKit.COLOR_SUCCESS : UiKit.COLOR_PRIMARY
+                !result.isAccepted() ? UiKit.dangerColor(context)
+                        : result.isChanged() ? UiKit.successColor(context) : UiKit.primaryColor(context)
         );
         if (result.isChanged()) listener.onCharacterChanged(result.getCharacter());
         refresh();

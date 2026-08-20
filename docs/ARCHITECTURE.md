@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 12
+# Arquitetura dos Módulos 1 a 13
 
 ## Princípios
 
@@ -15,6 +15,8 @@
 - **Progressão validada:** `:core:progression` é Java puro; distribui moedas de evolução, valida pré-requisitos e deriva bônus e habilidades sem depender da interface.
 - **Procedural reproduzível:** `:core:procedural` é Java puro; a seed, a sequência, o tipo, o nível e o bioma determinam todo conteúdo secundário sem consultar relógio ou rede.
 - **Persistência aditiva:** `:core:data` conserva o JSON versionado como fonte canônica e deriva índices SQLite descartáveis; migrar o banco nunca exige apagar ou reescrever saves.
+- **Interface inclusiva:** `:core:ui` aplica texto escalável, alto contraste, cabeçalhos semânticos e alvos de toque mínimos sem misturar preferências visuais com a jornada.
+- **Diário sem acoplamento:** `:core:journal` projeta missões narrativas, mundiais e políticas em uma consulta comum, preservando identificadores e estados por escopo.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
 - **Incrementos substituíveis:** arena, mapa e ensaio narrativo são sistemas testáveis, não uma campanha disfarçada.
@@ -38,6 +40,8 @@ flowchart TD
     progressionFeature[":feature:progression"]
     proceduralFeature[":feature:procedural"]
     storageFeature[":feature:storage"]
+    journalFeature[":feature:journal"]
+    settingsFeature[":feature:settings"]
     ui[":core:ui"]
     data[":core:data"]
     rules[":core:rules"]
@@ -50,6 +54,7 @@ flowchart TD
     inventory[":core:inventory"]
     progression[":core:progression"]
     procedural[":core:procedural"]
+    journal[":core:journal"]
     model[":core:model"]
 
     app --> menu
@@ -66,6 +71,8 @@ flowchart TD
     app --> progressionFeature
     app --> proceduralFeature
     app --> storageFeature
+    app --> journalFeature
+    app --> settingsFeature
     app --> progression
     app --> procedural
     app --> data
@@ -113,6 +120,10 @@ flowchart TD
     proceduralFeature --> model
     storageFeature --> data
     storageFeature --> ui
+    journalFeature --> journal
+    journalFeature --> ui
+    settingsFeature --> ui
+    journal --> model
     procedural --> model
     rules --> model
     ui --> model
@@ -235,6 +246,18 @@ Os botões de XP são um laboratório enquanto missões e recompensas de campanh
 
 O mesmo `worldSeed`, sequência, tipo, nível e bioma sempre produz o mesmo resultado. Mudar qualquer uma dessas entradas cria outra combinação sem depender de `java.util.Random`, data, internet ou estado global. Os textos são ganchos originais de laboratório: não criam atos, facções definitivas nem fatos canônicos antes do Módulo 14.
 
+## Fluxo da interface e do diário
+
+1. `MainActivity` continua sendo o único roteador e passa a expor diário e preferências tanto no menu quanto no acampamento.
+2. `QuestJournalAssembler` lê uma fotografia imutável do `SaveGame` e converte missões narrativas, fatos mundiais e tarefas políticas em entradas com escopo explícito.
+3. Identificadores iguais em escopos diferentes permanecem entradas distintas; o diário não grava, conclui nem corrige missões.
+4. `QuestJournalScreen` ordena as entradas por utilidade e permite filtrar todas, ativas, resolvidas ou bloqueadas.
+5. `UiPreferences` grava apenas escala de texto e alto contraste em `SharedPreferences`; a alteração recria a tela atual com a paleta compartilhada.
+6. `UiKit` centraliza cores dinâmicas, tamanhos, cabeçalhos e o alvo mínimo de 48 dp. Mapas e arenas fornecem resumos textuais e mantêm botões como alternativa ao toque direto.
+7. A autoverificação monta um diário a partir de um save rico e valida as fotografias imutáveis das preferências sem alterar o slot principal.
+
+As preferências de interface não representam uma decisão do personagem. Por isso, não pertencem ao payload, não incrementam seu schema e não exigem migração do SQLite. A jornada continua restaurável com o mesmo codec e as projeções v1 do banco v2.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
@@ -251,4 +274,4 @@ Salvar usa uma única transação: substitui o payload, limpa as linhas derivada
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma futura regra explícita. Os eventos, itens e experiência ainda são concedidos por laboratórios, não por missões da campanha. A consolidação geral das interfaces pertence ao Módulo 13. A direção 2.5D isométrica será aplicada no módulo de arte e polimento, depois da estabilização dos sistemas.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma futura regra explícita. Os eventos, itens e experiência ainda são concedidos por laboratórios, não por missões da campanha. O diário é uma projeção de consulta, não um novo motor de missões. A campanha original pertence ao Módulo 14; a direção 2.5D isométrica será aplicada no Módulo 15, depois de o conteúdo utilizar os sistemas estabilizados.

@@ -207,7 +207,7 @@ public final class CombatScreen {
             resetEngine();
             canvas.setEngine(engine);
             feedbackText.setText("Treinamento reiniciado.");
-            feedbackText.setTextColor(UiKit.COLOR_TEXT);
+            feedbackText.setTextColor(UiKit.textColor(context));
             refresh();
         });
         root.addView(restart);
@@ -226,17 +226,19 @@ public final class CombatScreen {
         if (selected != null && selected.getTeam() == CombatTeam.ENEMY) {
             selectedEnemyId = selected.getId();
             feedbackText.setText(selected.getName() + " selecionado.");
-            feedbackText.setTextColor(UiKit.COLOR_TEXT);
+            feedbackText.setTextColor(UiKit.textColor(context));
         } else {
             feedbackText.setText("Nenhum inimigo vivo nesse espaço.");
-            feedbackText.setTextColor(UiKit.COLOR_MUTED);
+            feedbackText.setTextColor(UiKit.mutedColor(context));
         }
         refresh();
     }
 
     private void apply(CombatCommandResult result) {
         feedbackText.setText(result.getMessage());
-        feedbackText.setTextColor(result.isAccepted() ? UiKit.COLOR_TEXT : UiKit.COLOR_DANGER);
+        feedbackText.setTextColor(
+                result.isAccepted() ? UiKit.textColor(context) : UiKit.dangerColor(context)
+        );
         refresh();
     }
 
@@ -310,7 +312,8 @@ public final class CombatScreen {
 
     private Button directionButton(String text) {
         Button button = UiKit.secondaryButton(context, text);
-        button.setTextSize(20);
+        button.setTextSize(UiKit.scaledSp(context, 20));
+        button.setContentDescription(directionDescription(text));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 UiKit.dp(context, 62),
                 UiKit.dp(context, 54)
@@ -333,11 +336,21 @@ public final class CombatScreen {
 
     private int phaseColor(CombatPhase phase) {
         switch (phase) {
-            case VICTORY: return UiKit.COLOR_SUCCESS;
-            case DEFEAT: return UiKit.COLOR_DANGER;
-            case ENEMY_TURN: return UiKit.COLOR_MUTED;
+            case VICTORY: return UiKit.successColor(context);
+            case DEFEAT: return UiKit.dangerColor(context);
+            case ENEMY_TURN: return UiKit.mutedColor(context);
             case PLAYER_TURN:
-            default: return UiKit.COLOR_PRIMARY;
+            default: return UiKit.primaryColor(context);
+        }
+    }
+
+    private String directionDescription(String arrow) {
+        switch (arrow) {
+            case "▲": return "Mover para cima";
+            case "▼": return "Mover para baixo";
+            case "◀": return "Mover para a esquerda";
+            case "▶": return "Mover para a direita";
+            default: return "Mover";
         }
     }
 

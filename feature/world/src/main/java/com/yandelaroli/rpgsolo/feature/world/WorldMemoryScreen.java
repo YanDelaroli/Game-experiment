@@ -201,8 +201,8 @@ public final class WorldMemoryScreen {
     private void apply(WorldMemoryUpdate update) {
         feedbackText.setText(update.getMessage());
         feedbackText.setTextColor(update.isAccepted()
-                ? update.isChanged() ? UiKit.COLOR_SUCCESS : UiKit.COLOR_PRIMARY
-                : UiKit.COLOR_DANGER);
+                ? update.isChanged() ? UiKit.successColor(context) : UiKit.primaryColor(context)
+                : UiKit.dangerColor(context));
         if (update.isChanged()) listener.onMemoryChanged(update.getMemory());
         refresh();
     }
@@ -217,7 +217,9 @@ public final class WorldMemoryScreen {
                         + (updates.size() - changed - rejected) + " já registrado(s); "
                         + rejected + " conflito(s)."
         );
-        feedbackText.setTextColor(rejected > 0 ? UiKit.COLOR_DANGER : UiKit.COLOR_SUCCESS);
+        feedbackText.setTextColor(
+                rejected > 0 ? UiKit.dangerColor(context) : UiKit.successColor(context)
+        );
         refresh();
     }
 

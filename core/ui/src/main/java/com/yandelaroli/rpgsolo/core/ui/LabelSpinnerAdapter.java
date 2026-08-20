@@ -18,20 +18,21 @@ public final class LabelSpinnerAdapter<T> extends ArrayAdapter<T> {
     @Override
     public View getView(int position, View convertView, ViewGroup parent) {
         TextView view = (TextView) super.getView(position, convertView, parent);
-        style(view, UiKit.COLOR_TEXT, UiKit.COLOR_SURFACE_ALT);
+        style(view, UiKit.textColor(getContext()), UiKit.surfaceAltColor(getContext()));
         return view;
     }
 
     @Override
     public View getDropDownView(int position, View convertView, ViewGroup parent) {
         TextView view = (TextView) super.getDropDownView(position, convertView, parent);
-        style(view, UiKit.COLOR_TEXT, UiKit.COLOR_SURFACE);
+        style(view, UiKit.textColor(getContext()), UiKit.surfaceColor(getContext()));
         return view;
     }
 
     private void style(TextView view, int textColor, int backgroundColor) {
         view.setTextColor(textColor);
-        view.setTextSize(15);
+        view.setTextSize(UiKit.scaledSp(getContext(), 15));
+        view.setMinHeight(UiKit.dp(getContext(), 48));
         view.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
         view.setBackgroundColor(backgroundColor);
         int padding = UiKit.dp(getContext(), 12);
