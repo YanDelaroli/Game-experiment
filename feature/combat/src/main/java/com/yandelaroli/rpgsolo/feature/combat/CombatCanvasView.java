@@ -19,6 +19,7 @@ import com.yandelaroli.rpgsolo.core.combat.CombatTeam;
 import com.yandelaroli.rpgsolo.core.combat.CombatUnit;
 import com.yandelaroli.rpgsolo.core.combat.GridPosition;
 import com.yandelaroli.rpgsolo.core.media.FantasyArt;
+import com.yandelaroli.rpgsolo.core.media.IsometricAnimation;
 import com.yandelaroli.rpgsolo.core.media.IsometricCell;
 import com.yandelaroli.rpgsolo.core.media.IsometricCharacterRenderer;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
@@ -37,6 +38,7 @@ public final class CombatCanvasView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path diamond = new Path();
+    private final IsometricAnimation playerAnimation = new IsometricAnimation();
     private final CellListener listener;
     private final Appearance appearance;
     private CombatEngine engine;
@@ -79,6 +81,25 @@ public final class CombatCanvasView extends View {
         invalidate();
     }
 
+    public void animateMovement(int deltaX, int deltaY, boolean accepted) {
+        long now = SystemClock.uptimeMillis();
+        if (accepted) playerAnimation.walk(deltaX, deltaY, now);
+        else playerAnimation.block(deltaX, deltaY, now);
+        invalidate();
+    }
+
+    public void animateAttack(boolean accepted) {
+        long now = SystemClock.uptimeMillis();
+        if (accepted) playerAnimation.attack(now);
+        else playerAnimation.hurt(now);
+        invalidate();
+    }
+
+    public void animateDamage() {
+        playerAnimation.hurt(SystemClock.uptimeMillis());
+        invalidate();
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         setMeasuredDimension(
@@ -104,7 +125,8 @@ public final class CombatCanvasView extends View {
         drawFeedback(canvas);
 
         if (!UiKit.isReducedMotion(getContext())
-                && (selectedUnitId != null || SystemClock.uptimeMillis() < feedbackUntil)) {
+                && (selectedUnitId != null || SystemClock.uptimeMillis() < feedbackUntil
+                || playerAnimation.isActive(SystemClock.uptimeMillis()))) {
             postInvalidateOnAnimation();
         }
     }
@@ -212,6 +234,17 @@ public final class CombatCanvasView extends View {
         float centerX = projection.centerX(column, row);
         float groundY = projection.centerY(column, row) + projection.getTileHeight() * 0.17f;
         float tileWidth = projection.getTileWidth();
+        IsometricAnimation.Pose playerPose = playerAnimation.sample(
+                SystemClock.uptimeMillis(), UiKit.isReducedMotion(getContext())
+        );
+        if (unit.getTeam() == CombatTeam.PLAYER
+                && playerPose.getAction() == IsometricAnimation.Action.WALK) {
+            float remaining = 1f - playerPose.getTravelProgress();
+            centerX -= (playerPose.getFacing().getDeltaX() - playerPose.getFacing().getDeltaY())
+                    * tileWidth * 0.5f * remaining;
+            groundY -= (playerPose.getFacing().getDeltaX() + playerPose.getFacing().getDeltaY())
+                    * projection.getTileHeight() * 0.5f * remaining;
+        }
 
         paint.setColor(Color.argb(105, 0, 0, 0));
         canvas.drawOval(new RectF(
@@ -225,7 +258,7 @@ public final class CombatCanvasView extends View {
         if (unit.getTeam() == CombatTeam.PLAYER) {
             destination = IsometricCharacterRenderer.draw(
                     getContext(), canvas, paint, appearance,
-                    centerX, groundY, tileWidth * 1.68f
+                    centerX, groundY, tileWidth * 1.68f, playerPose
             );
         } else {
             FantasyArt.Sprite spriteType = spriteFor(unit);
@@ -371,7 +404,7 @@ public final class CombatCanvasView extends View {
 
     private void updateContentDescription() {
         StringBuilder description = new StringBuilder(
-                "Arena isométrica 2.5D. Rodada " + engine.getRound() + ", "
+                "Arena isométrica 2.5D animada. Rodada " + engine.getRound() + ", "
                         + engine.getPhase().getDisplayName() + ". "
         );
         for (CombatUnit unit : engine.getUnits()) {

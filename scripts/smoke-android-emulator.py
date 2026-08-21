@@ -79,11 +79,26 @@ class Device:
                     return node
         return None
 
-    def find_class(self, class_name: str) -> xml.Element | None:
+    def find_class(
+        self, class_name: str, *, description: str | None = None
+    ) -> xml.Element | None:
         for node in self.hierarchy().iter("node"):
-            if node.attrib.get("class", "") == class_name:
+            if node.attrib.get("class", "") != class_name:
+                continue
+            if description is None or node.attrib.get("content-desc", "") == description:
                 return node
         return None
+
+    def locate_class(
+        self, class_name: str, *, description: str | None = None, scrolls: int = 18
+    ) -> xml.Element:
+        for _ in range(scrolls + 1):
+            node = self.find_class(class_name, description=description)
+            if node is not None:
+                return node
+            self.scroll()
+        detail = class_name if description is None else f"{class_name}: {description}"
+        raise SmokeFailure(f"Não foi possível localizar o componente {detail!r}.")
 
     def wait_for(self, text: str, *, timeout: float = 40, exact: bool = True) -> xml.Element:
         deadline = time.monotonic() + timeout
@@ -181,12 +196,12 @@ def create_character(device: Device, name: str) -> None:
     device.tap(name_input)
     shell("input", "text", name)
     shell("input", "keyevent", "111")
-    # Algumas versões só expõem o texto selecionado quando o Spinner entra na tela.
-    device.tap(device.locate_text("Leve", scrolls=8))
+    # O Android 35 pode ocultar o valor visual; a descrição estável identifica o Spinner.
+    device.tap(device.locate_class("android.widget.Spinner", description="Corpo", scrolls=8))
     device.tap_text("Robusto", scrolls=2)
     updated_avatar = None
     for _ in range(5):
-        updated_avatar = device.find("Prévia isométrica 2.5D. Corpo Robusto", exact=False)
+        updated_avatar = device.find("Prévia isométrica 2.5D animada. Corpo Robusto", exact=False)
         if updated_avatar is not None:
             break
         device.scroll(down=False)
@@ -243,9 +258,9 @@ def run(apk: Path, expected_api: int) -> None:
     device = Device()
     device.wait_for("RPG SOLO OFFLINE")
 
-    device.tap_text("Verificar os Módulos 1 a 17")
+    device.tap_text("Verificar os Módulos 1 a 18")
     passed, total = device.wait_for_checks()
-    if passed != total or total < 19:
+    if passed != total or total < 24:
         raise SmokeFailure(f"Autoverificação incompleta: {passed}/{total} aprovadas.")
     print(f"Autoverificação: {passed}/{total} sistemas aprovados em Android API {actual_api}.", flush=True)
 
@@ -254,6 +269,14 @@ def run(apk: Path, expected_api: int) -> None:
     name = f"RegressaoAPI{expected_api}"
     create_character(device, name)
     before = device.position()
+    device.tap_text("Mover para cima")
+    blocked = device.position()
+    if blocked != before:
+        raise SmokeFailure(
+            f"O personagem atravessou o pilar: posição inicial {before}, final {blocked}."
+        )
+    device.wait_for("Movimento bloqueado: um pilar.")
+    print(f"Colisão física: o pilar manteve o personagem na posição {blocked}.", flush=True)
     device.tap_text("Mover para a direita")
     after = device.position()
     if after == before:

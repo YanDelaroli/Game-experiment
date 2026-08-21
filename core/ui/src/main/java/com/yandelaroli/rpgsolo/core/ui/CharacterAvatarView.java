@@ -9,8 +9,10 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.SystemClock;
 import android.view.View;
 
+import com.yandelaroli.rpgsolo.core.media.IsometricAnimation;
 import com.yandelaroli.rpgsolo.core.media.IsometricCharacterRenderer;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 
@@ -20,6 +22,7 @@ import java.util.Objects;
 public final class CharacterAvatarView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path path = new Path();
+    private final IsometricAnimation animation = new IsometricAnimation();
     private Appearance appearance = Appearance.defaultAppearance();
 
     public CharacterAvatarView(Context context) {
@@ -30,13 +33,13 @@ public final class CharacterAvatarView extends View {
                 UiKit.primaryDarkColor(context),
                 14
         ));
-        setContentDescription("Prévia isométrica 2.5D da aparência do personagem");
+        setContentDescription("Prévia isométrica 2.5D animada da aparência do personagem");
     }
 
     public void setAppearance(Appearance appearance) {
         this.appearance = Objects.requireNonNull(appearance, "A aparência é obrigatória.");
         setContentDescription(
-                "Prévia isométrica 2.5D. Corpo " + appearance.getBodyType()
+                "Prévia isométrica 2.5D animada. Corpo " + appearance.getBodyType()
                         + ", pele " + appearance.getSkinTone()
                         + ", cabelo " + appearance.getHairStyle()
                         + ", cor " + appearance.getHairColor()
@@ -67,8 +70,10 @@ public final class CharacterAvatarView extends View {
         ), paint);
         IsometricCharacterRenderer.draw(
                 getContext(), canvas, paint, appearance,
-                centerX, groundY + size * 0.012f, size * 0.85f
+                centerX, groundY + size * 0.012f, size * 0.85f,
+                animation.sample(SystemClock.uptimeMillis(), UiKit.isReducedMotion(getContext()))
         );
+        if (!UiKit.isReducedMotion(getContext())) postInvalidateOnAnimation();
     }
 
     private void drawAtmosphere(Canvas canvas, float centerX, float groundY, float size) {

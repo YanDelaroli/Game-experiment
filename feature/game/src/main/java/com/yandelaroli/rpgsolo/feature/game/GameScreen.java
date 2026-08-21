@@ -57,6 +57,9 @@ public final class GameScreen {
                 saveGame.getCharacter().getAppearance(),
                 listener::onPositionChanged
         );
+        if (!world.getPosition().equals(saveGame.getPosition())) {
+            listener.onPositionChanged(world.getPosition());
+        }
         LinearLayout.LayoutParams worldParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(context, 300));
         worldParams.setMargins(0, 0, 0, UiKit.dp(context, 10));
         world.setLayoutParams(worldParams);
@@ -64,11 +67,16 @@ public final class GameScreen {
 
         TextView positionText = UiKit.muted(
                 context,
-                "Posição: " + (saveGame.getPosition().getX() + 1) + ", " + (saveGame.getPosition().getY() + 1)
+                "Posição: " + (world.getPosition().getX() + 1) + ", " + (world.getPosition().getY() + 1)
         );
         positionText.setGravity(Gravity.CENTER_HORIZONTAL);
         positionText.setContentDescription(positionText.getText());
         root.addView(positionText);
+
+        TextView movementFeedback = UiKit.muted(context, world.getLastMovementMessage());
+        movementFeedback.setGravity(Gravity.CENTER_HORIZONTAL);
+        movementFeedback.setContentDescription(movementFeedback.getText());
+        root.addView(movementFeedback);
 
         LinearLayout controls = new LinearLayout(context);
         controls.setOrientation(LinearLayout.VERTICAL);
@@ -76,7 +84,7 @@ public final class GameScreen {
         Button up = directionButton(context, "▲", "Mover para cima");
         up.setOnClickListener(view -> {
             world.move(0, -1);
-            updatePositionLabel(positionText, world, saveGame, 0, -1);
+            updatePositionLabel(positionText, movementFeedback, world);
         });
         controls.addView(up);
 
@@ -87,15 +95,15 @@ public final class GameScreen {
         Button right = directionButton(context, "▶", "Mover para a direita");
         left.setOnClickListener(view -> {
             world.move(-1, 0);
-            updatePositionLabel(positionText, world, saveGame, -1, 0);
+            updatePositionLabel(positionText, movementFeedback, world);
         });
         down.setOnClickListener(view -> {
             world.move(0, 1);
-            updatePositionLabel(positionText, world, saveGame, 0, 1);
+            updatePositionLabel(positionText, movementFeedback, world);
         });
         right.setOnClickListener(view -> {
             world.move(1, 0);
-            updatePositionLabel(positionText, world, saveGame, 1, 0);
+            updatePositionLabel(positionText, movementFeedback, world);
         });
         middle.addView(left);
         middle.addView(down);
@@ -208,27 +216,15 @@ public final class GameScreen {
 
     private static void updatePositionLabel(
             TextView label,
-            WorldCanvasView world,
-            SaveGame initialSave,
-            int deltaX,
-            int deltaY
+            TextView feedback,
+            WorldCanvasView world
     ) {
-        // A posição definitiva é mantida pela sessão; este cálculo apenas atualiza o retorno visual imediato.
-        WorldPosition initial = initialSave.getPosition();
-        String current = label.getText().toString();
-        int[] parsed = parsePosition(current, initial);
-        int x = Math.max(0, Math.min(WorldCanvasView.GRID_COLUMNS - 1, parsed[0] + deltaX));
-        int y = Math.max(0, Math.min(WorldCanvasView.GRID_ROWS - 1, parsed[1] + deltaY));
-        label.setText("Posição: " + (x + 1) + ", " + (y + 1));
-    }
-
-    private static int[] parsePosition(String label, WorldPosition fallback) {
-        try {
-            String values = label.substring(label.indexOf(':') + 1).trim();
-            String[] parts = values.split(",");
-            return new int[]{Integer.parseInt(parts[0].trim()) - 1, Integer.parseInt(parts[1].trim()) - 1};
-        } catch (RuntimeException ignored) {
-            return new int[]{fallback.getX(), fallback.getY()};
-        }
+        WorldPosition position = world.getPosition();
+        label.setText("Posição: " + (position.getX() + 1) + ", " + (position.getY() + 1));
+        label.setContentDescription(label.getText());
+        feedback.setText(world.getLastMovementMessage());
+        feedback.setTextColor(world.wasLastMoveAccepted()
+                ? UiKit.mutedColor(world.getContext()) : UiKit.dangerColor(world.getContext()));
+        feedback.setContentDescription(feedback.getText());
     }
 }

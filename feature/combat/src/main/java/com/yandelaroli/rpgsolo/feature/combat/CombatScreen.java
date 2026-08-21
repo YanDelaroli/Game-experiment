@@ -148,7 +148,7 @@ public final class CombatScreen {
         controls.setGravity(Gravity.CENTER_HORIZONTAL);
 
         Button up = directionButton("▲");
-        up.setOnClickListener(view -> apply(engine.movePlayer(0, -1), SoundCue.STEP));
+        up.setOnClickListener(view -> movePlayer(0, -1));
         controls.addView(up);
 
         LinearLayout middle = new LinearLayout(context);
@@ -156,9 +156,9 @@ public final class CombatScreen {
         Button left = directionButton("◀");
         Button down = directionButton("▼");
         Button right = directionButton("▶");
-        left.setOnClickListener(view -> apply(engine.movePlayer(-1, 0), SoundCue.STEP));
-        down.setOnClickListener(view -> apply(engine.movePlayer(0, 1), SoundCue.STEP));
-        right.setOnClickListener(view -> apply(engine.movePlayer(1, 0), SoundCue.STEP));
+        left.setOnClickListener(view -> movePlayer(-1, 0));
+        down.setOnClickListener(view -> movePlayer(0, 1));
+        right.setOnClickListener(view -> movePlayer(1, 0));
         middle.addView(left);
         middle.addView(down);
         middle.addView(right);
@@ -177,7 +177,7 @@ public final class CombatScreen {
         addAbilityButton(card, CombatAbility.FIRST_AID, false);
 
         endTurnButton = UiKit.primaryButton(context, "Encerrar turno e executar IA");
-        endTurnButton.setOnClickListener(view -> apply(engine.endPlayerTurn(), SoundCue.DECISION));
+        endTurnButton.setOnClickListener(view -> endPlayerTurn());
         card.addView(endTurnButton);
         root.addView(card);
     }
@@ -189,10 +189,7 @@ public final class CombatScreen {
                 ? UiKit.primaryButton(context, ability.getDisplayName() + energy + lock)
                 : UiKit.secondaryButton(context, ability.getDisplayName() + energy + lock);
         button.setContentDescription(ability.getDisplayName() + ". " + ability.getDescription());
-        button.setOnClickListener(view -> apply(
-                engine.performPlayerAbility(ability, selectedEnemyId),
-                cueFor(ability)
-        ));
+        button.setOnClickListener(view -> performAbility(ability));
         turnActionButtons.add(button);
         abilityButtons.put(ability, button);
         card.addView(button);
@@ -237,6 +234,27 @@ public final class CombatScreen {
             feedbackText.setTextColor(UiKit.mutedColor(context));
         }
         refresh();
+    }
+
+    private void movePlayer(int deltaX, int deltaY) {
+        CombatCommandResult result = engine.movePlayer(deltaX, deltaY);
+        canvas.animateMovement(deltaX, deltaY, result.isAccepted());
+        apply(result, SoundCue.STEP);
+    }
+
+    private void performAbility(CombatAbility ability) {
+        CombatCommandResult result = engine.performPlayerAbility(ability, selectedEnemyId);
+        canvas.animateAttack(result.isAccepted());
+        apply(result, cueFor(ability));
+    }
+
+    private void endPlayerTurn() {
+        int healthBefore = engine.getPlayer().getHealth();
+        CombatCommandResult result = engine.endPlayerTurn();
+        if (result.isAccepted() && engine.getPlayer().getHealth() < healthBefore) {
+            canvas.animateDamage();
+        }
+        apply(result, SoundCue.DECISION);
     }
 
     private void apply(CombatCommandResult result, SoundCue cue) {

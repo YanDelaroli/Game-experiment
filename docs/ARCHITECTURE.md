@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 17
+# Arquitetura dos Módulos 1 a 18
 
 ## Princípios
 
@@ -18,6 +18,8 @@
 - **Persistência aditiva:** `:core:data` conserva o JSON versionado como fonte canônica e deriva índices SQLite descartáveis; migrar o banco nunca exige apagar ou reescrever saves.
 - **Interface inclusiva:** `:core:ui` aplica texto escalável, alto contraste, cabeçalhos semânticos e alvos de toque mínimos sem misturar preferências visuais com a jornada.
 - **Mídia isolada:** `:core:media` concentra projeção isométrica, atlas, composição de aparência, arte e áudio; regras e saves não conhecem bitmaps, reprodução ou animação.
+- **Colisão verificável:** `WorldCollisionMap` pertence ao modelo Java puro; o desenho e a movimentação consultam a mesma ocupação imutável, sem inferir física a partir de pixels.
+- **Animação não persistente:** `IsometricAnimation` interpola poses localmente; relógio, direção, dano visual e impactos nunca alteram o save ou os motores de combate e exploração.
 - **Diário sem acoplamento:** `:core:journal` projeta missões da campanha, narrativas, mundiais e políticas em uma consulta comum, preservando identificadores e estados por escopo.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
@@ -171,7 +173,7 @@ A interface usa `RandomDiceRoller`; os testes injetam valores fixos ou sementes 
 3. O motor valida ações, alcance, ocupação, energia e alvo antes de alterar o estado.
 4. Ataques usam d20 e a mesma classificação de críticos de `RuleEngine`; o dano usa o dado da arma ou habilidade.
 5. No turno inimigo, os estados são processados e a IA escolhe entre ataque adjacente, ataque à distância e aproximação.
-6. `CombatCanvasView` projeta a grade em losangos, compõe a aparência 2.5D salva do protagonista, desenha sprites por profundidade e converte o toque à célula lógica sem alterar o motor.
+6. `CombatCanvasView` projeta a grade em losangos, compõe e anima a aparência 2.5D salva do protagonista durante caminhada, ataques e danos, desenha sprites por profundidade e converte o toque à célula lógica sem alterar o motor.
 
 A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, energia e inimigos não são gravados no save; somente a carga persistente fornece bônus ao novo treinamento, sem transformar a arena em combate de campanha.
 
@@ -181,7 +183,7 @@ A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, e
 2. `ExplorationEngine` recebe o progresso salvo e valida movimento cardinal, bordas e terreno intransponível.
 3. Uma viagem válida soma as horas do terreno, marca a célula visitada e descobre o local presente nela.
 4. `TravelEventTable` usa d6 injetável para decidir e selecionar um evento da região de destino.
-5. `ExplorationScreen` apresenta status, inspeção, descobertas e histórico; `ExplorationMapView` usa a projeção compartilhada, extruda o terreno e ordena árvores, rochas, construções e o protagonista pela profundidade, preservando a tradução dos toques.
+5. `ExplorationScreen` apresenta status, inspeção, descobertas e histórico; `ExplorationMapView` usa a projeção compartilhada, extruda o terreno, anima o protagonista durante viagens ou recusas e ordena árvores, rochas e construções pela profundidade, preservando a tradução dos toques.
 6. Cada mudança produz um novo `ExplorationProgress`, integrado ao autosave por `MainActivity`.
 
 Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mecânicas. Isso mantém o mapa independente do motor narrativo conectado pela composição do aplicativo.
@@ -301,6 +303,18 @@ As preferências de interface e mídia não representam uma decisão do personag
 
 O Módulo 15 não modifica `SaveGame`, o codec JSON, o SQLite ou os motores. A apresentação pode ser substituída ou expandida sem migrar a campanha.
 
+## Fluxo de animação e colisão 2.5D
+
+1. `IsometricCampLayout` declara uma única grade de 12 por 8 com 24 árvores, fogueira, pilares, paredes, ruínas e rochas tipados.
+2. `WorldCollisionMap` indexa essas ocupações, recusa sobreposições, aceita somente passos cardinais e devolve resultados imutáveis mantendo a posição original quando há bloqueio.
+3. `WorldCanvasView` desenha exatamente os objetos indexados e consulta o mesmo mapa antes de mover o personagem; o texto e o autosave recebem somente a posição efetivamente aceita.
+4. Um save histórico que caiu sobre um objeto novo passa por `nearestWalkable`, uma busca determinística da célula livre mais próxima, sem alteração do schema ou do banco.
+5. `IsometricAnimation` calcula poses de repouso, caminhada, ataque, dano ou impacto, com orientação em quatro direções e interpolação limitada por tempo.
+6. `IsometricCharacterRenderer` aplica deslocamento, espelhamento, escala, rotação e cor temporários sobre a mesma aparência configurável já usada na criação, na ficha, no acampamento, no mapa e no combate.
+7. A preferência de movimento reduzido elimina todas as transformações e interpolações, mantendo navegação, colisão, feedback textual e resultado mecânico intactos.
+
+No mapa regional, árvores representam um bioma navegável, não o tronco físico de uma única célula: portanto, apenas os terrenos intransponíveis já definidos impedem viagens. Isso preserva o acesso a cidades, ruínas, missões e demais pontos de interesse.
+
 ## Fluxo da regressão final
 
 1. `CampaignRegressionAudit` recebe uma fotografia isolada do save, percorre todas as escolhas disponíveis em profundidade e executa cada teste com falha crítica e sucesso crítico.
@@ -309,7 +323,7 @@ O Módulo 15 não modifica `SaveGame`, o codec JSON, o SQLite ou os motores. A a
 4. `SaveCompatibilityAudit` deriva os schemas históricos 1 a 10 do mesmo save, restaura os domínios disponíveis em cada época, verifica pontos retroativos, reabre o payload canônico e reconstrói as projeções sem modificar o slot real.
 5. `FinalJourneyRegressionTest` compõe campanha, inventário, especialização, combate, exploração, diário, projeções e 120 gerações procedurais para capturar falhas que testes isolados não revelam.
 6. `verify-test-reports.py` inspeciona os XMLs JUnit e rejeita tarefas ausentes, suítes finais não executadas, falhas, erros, testes ignorados ou redução abaixo do piso mínimo da matriz.
-7. Após lint, build e inspeção do manifesto, a CI instala o APK idêntico em Android API 26 e 35. `smoke-android-emulator.py` ativa modo avião, executa a autoverificação interna, cria um personagem, move o avatar, encerra o processo e confirma restauração de posição e campanha.
+7. Após lint, build e inspeção do manifesto, a CI instala o APK idêntico em Android API 26 e 35. `smoke-android-emulator.py` ativa modo avião, executa a autoverificação interna, cria um personagem, confirma o bloqueio por um pilar, move o avatar por um espaço livre, encerra o processo e confirma restauração de posição e campanha.
 
 Os auditores não introduzem schema, armazenamento, internet ou sistemas adicionais. A verificação de aparelho real não é confundida com execução em emulador: GPUs, fabricantes e versões físicas específicas são cobertas pelo roteiro manual da matriz final.
 

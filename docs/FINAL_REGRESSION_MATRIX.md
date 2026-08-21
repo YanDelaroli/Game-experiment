@@ -4,6 +4,8 @@
 |---|---|---|---|
 | Personagem | Atributos, três habilidades, talento, defeito, vida e energia | Criação válida e identidade restaurável | Testes de modelo, autoverificação e criação API 26/35 |
 | Aparência 2.5D | Doze corpos/peles, quatro penteados, árvores e construções isométricas | Atlas transparentes, células exclusivas e corpo alterado na interface | `IsometricSpriteAtlasTest`, autoverificação e criação API 26/35 |
+| Animação 2.5D | Repouso, caminhada, ataque, dano, impacto, quatro direções e acessibilidade | Poses temporárias nunca alteram mecânicas; movimento reduzido remove interpolação | `IsometricAnimationTest` e autoverificação API 26/35 |
+| Colisões físicas | Árvores, fogueira, pilares, paredes, ruínas, rochas, limites e save legado | Obstáculos não são atravessados; texto, estado e autosave mantêm a mesma posição | `WorldCollisionMapTest`, `IsometricCampLayoutTest` e bloqueio real API 26/35 |
 | Regras | D20, dificuldade, modificadores e resultados críticos | Falha com 1, sucesso com 20 e modificadores explícitos | `:core:rules:test` e auditoria exaustiva |
 | Combate | Especialização, arco de duas mãos, armadura e habilidades | Bônus acumulados, disparo e primeiros socorros disponíveis | `FinalJourneyRegressionTest` e abertura da arena |
 | Exploração | Três movimentos com eventos e retomada | Visitas, local descoberto e histórico preservados | Regressão integrada e abertura do mapa |
@@ -21,7 +23,7 @@
 | Interface | Navegação, criação, mapa, combate e campanha | Telas abrem e decisões persistem após encerrar o processo | `smoke-android-emulator.py` |
 | Mídia | Arte WebP, trilha Ogg e efeitos PCM | Formatos locais, orçamento e abertura dos recursos | `verify-media-assets.py` e autoverificação |
 | Modo offline | Modo avião com Wi-Fi e dados desligados | Jornada completa funciona sem rede; manifesto sem INTERNET | Emuladores API 26/35 e `verify-offline-apk.sh` |
-| Execução | XML JUnit de 17 módulos e quatro suítes críticas | Pelo menos 350 testes; nenhum ausente, falho ou ignorado | `verify-test-reports.py` |
+| Execução | XML JUnit de 17 módulos e sete suítes críticas | Pelo menos 385 testes; nenhum ausente, falho ou ignorado | `verify-test-reports.py` |
 
 ## O que ainda requer aparelho físico
 

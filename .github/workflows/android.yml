@@ -51,7 +51,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: rpg-solo-offline-module-17
+          name: rpg-solo-offline-module-18
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -83,7 +83,7 @@ jobs:
       - name: Download verified debug APK
         uses: actions/download-artifact@v4
         with:
-          name: rpg-solo-offline-module-17
+          name: rpg-solo-offline-module-18
           path: .ci-apk
 
       - name: Validate complete offline journey on Android API ${{ matrix.api-level }}
