@@ -10,6 +10,7 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -19,6 +20,7 @@ import com.yandelaroli.rpgsolo.core.exploration.ExplorationTile;
 import com.yandelaroli.rpgsolo.core.exploration.LocationType;
 import com.yandelaroli.rpgsolo.core.exploration.TerrainType;
 import com.yandelaroli.rpgsolo.core.media.FantasyArt;
+import com.yandelaroli.rpgsolo.core.media.IsometricAnimation;
 import com.yandelaroli.rpgsolo.core.media.IsometricCell;
 import com.yandelaroli.rpgsolo.core.media.IsometricCharacterRenderer;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
@@ -36,6 +38,7 @@ public final class ExplorationMapView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path diamond = new Path();
     private final Path side = new Path();
+    private final IsometricAnimation animation = new IsometricAnimation();
     private final ExplorationMap map;
     private final Appearance appearance;
     private final CellListener listener;
@@ -63,9 +66,23 @@ public final class ExplorationMapView extends View {
     }
 
     public void setProgress(ExplorationProgress progress) {
+        WorldPosition before = this.progress.getCurrentPosition();
+        WorldPosition after = progress.getCurrentPosition();
+        int deltaX = after.getX() - before.getX();
+        int deltaY = after.getY() - before.getY();
+        if (Math.abs(deltaX) + Math.abs(deltaY) == 1) {
+            animation.walk(deltaX, deltaY, SystemClock.uptimeMillis());
+        }
         this.progress = progress;
         updateContentDescription();
         invalidate();
+    }
+
+    public void showBlockedMovement(int deltaX, int deltaY) {
+        if (Math.abs(deltaX) + Math.abs(deltaY) == 1) {
+            animation.block(deltaX, deltaY, SystemClock.uptimeMillis());
+            invalidate();
+        }
     }
 
     public void setSelectedPosition(WorldPosition selectedPosition) {
@@ -94,6 +111,10 @@ public final class ExplorationMapView extends View {
         drawRegionBorders(canvas);
         drawSelection(canvas);
         drawSceneObjects(canvas);
+        if (!UiKit.isReducedMotion(getContext())
+                && animation.isActive(SystemClock.uptimeMillis())) {
+            postInvalidateOnAnimation();
+        }
     }
 
     @Override
@@ -379,6 +400,16 @@ public final class ExplorationMapView extends View {
 
     private void drawPlayer(Canvas canvas, float centerX, float groundY) {
         float tileWidth = projection.getTileWidth();
+        IsometricAnimation.Pose pose = animation.sample(
+                SystemClock.uptimeMillis(), UiKit.isReducedMotion(getContext())
+        );
+        if (pose.getAction() == IsometricAnimation.Action.WALK) {
+            float remaining = 1f - pose.getTravelProgress();
+            centerX -= (pose.getFacing().getDeltaX() - pose.getFacing().getDeltaY())
+                    * tileWidth * 0.5f * remaining;
+            groundY -= (pose.getFacing().getDeltaX() + pose.getFacing().getDeltaY())
+                    * projection.getTileHeight() * 0.5f * remaining;
+        }
 
         paint.setColor(Color.argb(112, 0, 0, 0));
         canvas.drawOval(new RectF(centerX - tileWidth * 0.30f,
@@ -396,7 +427,7 @@ public final class ExplorationMapView extends View {
         paint.setStyle(Paint.Style.FILL);
         IsometricCharacterRenderer.draw(
                 getContext(), canvas, paint, appearance,
-                centerX, groundY, tileWidth * 1.62f
+                centerX, groundY, tileWidth * 1.62f, pose
         );
     }
 

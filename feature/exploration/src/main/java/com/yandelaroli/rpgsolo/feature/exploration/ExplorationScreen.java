@@ -218,6 +218,8 @@ public final class ExplorationScreen {
         if (result.isAccepted()) {
             selectedPosition = engine.getProgress().getCurrentPosition();
             listener.onProgressChanged(engine.getProgress());
+        } else {
+            mapView.showBlockedMovement(deltaX, deltaY);
         }
 
         Optional<TravelEvent> event = result.getEvent();

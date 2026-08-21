@@ -16,11 +16,15 @@ import android.view.View;
 
 import com.yandelaroli.rpgsolo.core.media.FantasyArt;
 import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
+import com.yandelaroli.rpgsolo.core.media.IsometricAnimation;
+import com.yandelaroli.rpgsolo.core.media.IsometricCampLayout;
 import com.yandelaroli.rpgsolo.core.media.IsometricCharacterRenderer;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
 import com.yandelaroli.rpgsolo.core.media.IsometricSpriteAtlas;
 import com.yandelaroli.rpgsolo.core.media.SoundCue;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
+import com.yandelaroli.rpgsolo.core.model.WorldCollisionMap;
+import com.yandelaroli.rpgsolo.core.model.WorldObstacle;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 
@@ -29,40 +33,58 @@ public final class WorldCanvasView extends View {
         void onPositionChanged(WorldPosition position);
     }
 
-    public static final int GRID_COLUMNS = 12;
-    public static final int GRID_ROWS = 8;
-
-    private static final int[][] TREES = {{1, 6}, {3, 6}, {8, 5}, {10, 6}, {11, 3}, {6, 1}};
+    public static final int GRID_COLUMNS = IsometricCampLayout.COLUMNS;
+    public static final int GRID_ROWS = IsometricCampLayout.ROWS;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path path = new Path();
+    private final WorldCollisionMap collisionMap = IsometricCampLayout.createCollisionMap();
+    private final IsometricAnimation animation = new IsometricAnimation();
     private WorldPosition position;
     private final Appearance appearance;
     private final PositionListener listener;
     private IsometricProjection projection;
+    private String lastMovementMessage;
+    private boolean lastMoveAccepted = true;
 
     public WorldCanvasView(Context context, WorldPosition position, Appearance appearance, PositionListener listener) {
         super(context);
-        this.position = position;
+        this.position = collisionMap.nearestWalkable(position);
         this.appearance = appearance;
         this.listener = listener;
+        lastMovementMessage = this.position.equals(position)
+                ? "Árvores, fogueiras, pilares, paredes e ruínas bloqueiam a passagem."
+                : "Posição ajustada para não sobrepor um objeto do cenário.";
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         updateContentDescription();
     }
 
-    public void move(int deltaX, int deltaY) {
-        WorldPosition next = position.move(deltaX, deltaY, GRID_COLUMNS - 1, GRID_ROWS - 1);
-        if (!next.equals(position)) {
-            position = next;
+    public WorldCollisionMap.MoveResult move(int deltaX, int deltaY) {
+        WorldCollisionMap.MoveResult result = collisionMap.move(position, deltaX, deltaY);
+        lastMoveAccepted = result.isAccepted();
+        lastMovementMessage = result.getMessage();
+        long now = SystemClock.uptimeMillis();
+        if (result.isAccepted()) {
+            animation.walk(deltaX, deltaY, now);
+            position = result.getPosition();
             FantasyAudio.play(getContext(), SoundCue.STEP);
             updateContentDescription();
             invalidate();
             listener.onPositionChanged(position);
             announceForAccessibility("Posição " + (position.getX() + 1) + ", " + (position.getY() + 1));
         } else {
+            if (Math.abs(deltaX) + Math.abs(deltaY) == 1) animation.block(deltaX, deltaY, now);
             FantasyAudio.play(getContext(), SoundCue.FAILURE);
+            updateContentDescription();
+            invalidate();
+            announceForAccessibility(result.getMessage());
         }
+        return result;
     }
+
+    public WorldPosition getPosition() { return position; }
+    public String getLastMovementMessage() { return lastMovementMessage; }
+    public boolean wasLastMoveAccepted() { return lastMoveAccepted; }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -136,9 +158,20 @@ public final class WorldCanvasView extends View {
                 if (column < 0 || column >= GRID_COLUMNS) continue;
                 float x = projection.centerX(column, row);
                 float y = projection.centerY(column, row) + projection.getTileHeight() * 0.12f;
-                if (isTree(column, row)) drawTree(canvas, x, y, column, row);
-                if (column == 2 && row == 2) drawCampfire(canvas, x, y);
-                if (column == 9 && row == 1) drawRuin(canvas, x, y);
+                WorldObstacle obstacle = collisionMap.findObstacle(
+                        new WorldPosition(column, row)
+                ).orElse(null);
+                if (obstacle != null) {
+                    switch (obstacle.getType()) {
+                        case TREE: drawTree(canvas, x, y, column, row); break;
+                        case CAMPFIRE: drawCampfire(canvas, x, y); break;
+                        case RUIN: drawRuin(canvas, x, y); break;
+                        case PILLAR: drawPillar(canvas, x, y); break;
+                        case WALL: drawWall(canvas, x, y); break;
+                        case ROCK: drawRock(canvas, x, y); break;
+                        default: break;
+                    }
+                }
                 if (position.getX() == column && position.getY() == row) drawPlayer(canvas, x, y);
             }
         }
@@ -146,6 +179,16 @@ public final class WorldCanvasView extends View {
 
     private void drawPlayer(Canvas canvas, float centerX, float groundY) {
         float unit = projection.getTileWidth();
+        IsometricAnimation.Pose pose = animation.sample(
+                SystemClock.uptimeMillis(), UiKit.isReducedMotion(getContext())
+        );
+        if (pose.getAction() == IsometricAnimation.Action.WALK) {
+            float remaining = 1f - pose.getTravelProgress();
+            centerX -= (pose.getFacing().getDeltaX() - pose.getFacing().getDeltaY())
+                    * projection.getTileWidth() * 0.5f * remaining;
+            groundY -= (pose.getFacing().getDeltaX() + pose.getFacing().getDeltaY())
+                    * projection.getTileHeight() * 0.5f * remaining;
+        }
         float pulse = UiKit.isReducedMotion(getContext())
                 ? 1f : 0.88f + 0.12f * (float) Math.sin(SystemClock.uptimeMillis() / 210.0);
         paint.setColor(Color.argb(Math.round(88 * pulse), 229, 171, 68));
@@ -161,8 +204,79 @@ public final class WorldCanvasView extends View {
 
         IsometricCharacterRenderer.draw(
                 getContext(), canvas, paint, appearance,
-                centerX, groundY, unit * 1.64f
+                centerX, groundY, unit * 1.64f, pose
         );
+    }
+
+    private void drawPillar(Canvas canvas, float centerX, float groundY) {
+        float unit = projection.getTileWidth();
+        float radius = unit * 0.21f;
+        float rise = unit * 0.86f;
+        float bevel = unit * 0.11f;
+        paint.setColor(Color.argb(108, 0, 0, 0));
+        canvas.drawOval(new RectF(centerX - radius * 1.45f, groundY - bevel,
+                centerX + radius * 1.45f, groundY + bevel), paint);
+        drawPrismFace(canvas, centerX - radius, groundY - bevel, centerX,
+                groundY, rise, Color.rgb(129, 114, 90));
+        drawPrismFace(canvas, centerX, groundY, centerX + radius,
+                groundY - bevel, rise, Color.rgb(78, 75, 69));
+        drawPrismCap(canvas, centerX, groundY - rise, radius, bevel,
+                Color.rgb(172, 151, 109));
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1f, unit * 0.026f));
+        paint.setColor(Color.argb(186, 224, 184, 112));
+        canvas.drawLine(centerX - radius, groundY - rise * 0.24f - bevel,
+                centerX, groundY - rise * 0.24f, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawWall(Canvas canvas, float centerX, float groundY) {
+        float unit = projection.getTileWidth();
+        float radius = unit * 0.42f;
+        float rise = unit * 0.64f;
+        float bevel = unit * 0.18f;
+        drawPrismFace(canvas, centerX - radius, groundY - bevel, centerX,
+                groundY, rise, Color.rgb(105, 96, 78));
+        drawPrismFace(canvas, centerX, groundY, centerX + radius,
+                groundY - bevel, rise, Color.rgb(69, 69, 65));
+        drawPrismCap(canvas, centerX, groundY - rise, radius, bevel,
+                Color.rgb(145, 128, 101));
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1f, unit * 0.022f));
+        paint.setColor(Color.argb(115, 48, 44, 39));
+        canvas.drawLine(centerX - radius, groundY - rise * 0.45f - bevel,
+                centerX, groundY - rise * 0.45f, paint);
+        canvas.drawLine(centerX, groundY - rise * 0.45f,
+                centerX + radius, groundY - rise * 0.45f - bevel, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawPrismFace(
+            Canvas canvas, float startX, float startY,
+            float endX, float endY, float rise, int color
+    ) {
+        path.reset();
+        path.moveTo(startX, startY);
+        path.lineTo(endX, endY);
+        path.lineTo(endX, endY - rise);
+        path.lineTo(startX, startY - rise);
+        path.close();
+        paint.setColor(color);
+        canvas.drawPath(path, paint);
+    }
+
+    private void drawPrismCap(
+            Canvas canvas, float centerX, float groundY,
+            float radius, float bevel, int color
+    ) {
+        path.reset();
+        path.moveTo(centerX, groundY - bevel * 2f);
+        path.lineTo(centerX + radius, groundY - bevel);
+        path.lineTo(centerX, groundY);
+        path.lineTo(centerX - radius, groundY - bevel);
+        path.close();
+        paint.setColor(color);
+        canvas.drawPath(path, paint);
     }
 
     private void drawCampfire(Canvas canvas, float centerX, float groundY) {
@@ -234,6 +348,24 @@ public final class WorldCanvasView extends View {
         ), paint);
     }
 
+    private void drawRock(Canvas canvas, float centerX, float groundY) {
+        float unit = projection.getTileWidth();
+        paint.setColor(Color.argb(96, 0, 0, 0));
+        canvas.drawOval(new RectF(centerX - unit * 0.39f, groundY - unit * 0.06f,
+                centerX + unit * 0.39f, groundY + unit * 0.12f), paint);
+        Bitmap atlas = FantasyArt.sprite(getContext(), FantasyArt.Sprite.FOLIAGE);
+        if (atlas == null) return;
+        Rect source = sourceBounds(
+                atlas, IsometricSpriteAtlas.foliage(IsometricSpriteAtlas.Foliage.ROCKS)
+        );
+        float width = unit * 1.18f;
+        float height = width * source.height() / source.width();
+        canvas.drawBitmap(atlas, source, new RectF(
+                centerX - width * 0.5f, groundY - height,
+                centerX + width * 0.5f, groundY
+        ), paint);
+    }
+
     private Rect sourceBounds(Bitmap atlas, IsometricSpriteAtlas.Tile tile) {
         return new Rect(
                 tile.left(atlas.getWidth()), tile.top(atlas.getHeight()),
@@ -252,13 +384,6 @@ public final class WorldCanvasView extends View {
         paint.setShader(null);
     }
 
-    private boolean isTree(int column, int row) {
-        for (int[] tree : TREES) {
-            if (tree[0] == column && tree[1] == row) return true;
-        }
-        return false;
-    }
-
     private void diamond(float centerX, float centerY) {
         float halfWidth = projection.getTileWidth() * 0.5f;
         float halfHeight = projection.getTileHeight() * 0.5f;
@@ -272,7 +397,8 @@ public final class WorldCanvasView extends View {
 
     private void updateContentDescription() {
         setContentDescription(
-                "Cena isométrica 2.5D do acampamento com árvores e ruínas volumétricas. "
+                "Cena isométrica 2.5D animada do acampamento. Árvores, fogueira, pilares, "
+                        + "paredes, ruínas e rochas são obstáculos sólidos. "
                         + "Personagem na posição "
                         + (position.getX() + 1) + ", " + (position.getY() + 1)
                         + ". Aparência " + appearance.getBodyType()

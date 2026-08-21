@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -23,14 +25,35 @@ public final class IsometricCharacterRenderer {
             Context context, Canvas canvas, Paint paint, Appearance appearance,
             float centerX, float groundY, float height
     ) {
+        return draw(
+                context, canvas, paint, appearance, centerX, groundY, height,
+                IsometricAnimation.Pose.still(IsometricAnimation.Facing.EAST)
+        );
+    }
+
+    public static RectF draw(
+            Context context, Canvas canvas, Paint paint, Appearance appearance,
+            float centerX, float groundY, float height, IsometricAnimation.Pose pose
+    ) {
         Objects.requireNonNull(context, "O contexto é obrigatório.");
         Objects.requireNonNull(canvas, "A tela é obrigatória.");
         Objects.requireNonNull(paint, "O pincel é obrigatório.");
         Objects.requireNonNull(appearance, "A aparência é obrigatória.");
+        Objects.requireNonNull(pose, "A pose da animação é obrigatória.");
+
+        int savedCanvas = canvas.save();
+        canvas.translate(height * pose.getHorizontalOffset(), height * pose.getVerticalOffset());
+        canvas.rotate(pose.getRotationDegrees(), centerX, groundY);
+        canvas.scale(
+                (pose.getFacing().isMirrored() ? -1f : 1f) * pose.getWidthScale(),
+                pose.getHeightScale(), centerX, groundY
+        );
 
         Bitmap atlas = FantasyArt.sprite(context, FantasyArt.Sprite.ADVENTURER_APPEARANCES);
         if (atlas == null || height <= 0f) {
-            return drawFallback(context, canvas, paint, centerX, groundY, height);
+            RectF fallback = drawFallback(context, canvas, paint, centerX, groundY, height);
+            canvas.restoreToCount(savedCanvas);
+            return fallback;
         }
 
         IsometricSpriteAtlas.Tile tile = IsometricSpriteAtlas.adventurer(appearance);
@@ -45,8 +68,20 @@ public final class IsometricCharacterRenderer {
         );
         paint.setShader(null);
         paint.setAlpha(255);
+        if (pose.getImpactStrength() > 0f) {
+            int tint = pose.getAction() == IsometricAnimation.Action.ATTACK
+                    ? Color.rgb(244, 190, 87) : Color.rgb(217, 76, 72);
+            paint.setColorFilter(new PorterDuffColorFilter(
+                    Color.argb(
+                            Math.round(190f * pose.getImpactStrength()),
+                            Color.red(tint), Color.green(tint), Color.blue(tint)
+                    ), PorterDuff.Mode.SRC_ATOP
+            ));
+        }
         canvas.drawBitmap(atlas, source, destination, paint);
+        paint.setColorFilter(null);
         drawHair(canvas, paint, appearance, destination);
+        canvas.restoreToCount(savedCanvas);
         return destination;
     }
 

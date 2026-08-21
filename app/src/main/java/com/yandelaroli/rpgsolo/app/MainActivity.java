@@ -63,10 +63,14 @@ import com.yandelaroli.rpgsolo.core.model.SaveGame;
 import com.yandelaroli.rpgsolo.core.model.Skill;
 import com.yandelaroli.rpgsolo.core.model.Specialization;
 import com.yandelaroli.rpgsolo.core.model.Talent;
+import com.yandelaroli.rpgsolo.core.model.WorldCollisionMap;
+import com.yandelaroli.rpgsolo.core.model.WorldObstacle;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
 import com.yandelaroli.rpgsolo.core.model.WorldMemory;
 import com.yandelaroli.rpgsolo.core.media.FantasyArt;
 import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
+import com.yandelaroli.rpgsolo.core.media.IsometricAnimation;
+import com.yandelaroli.rpgsolo.core.media.IsometricCampLayout;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
 import com.yandelaroli.rpgsolo.core.media.IsometricSpriteAtlas;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckRequest;
@@ -794,6 +798,44 @@ public final class MainActivity extends Activity {
                         ? "Doze modelos de corpo e pele, penteados configuráveis, quatro árvores/rochas"
                                 + " e quatro construções isométricas estão incluídos no APK."
                         : "As variantes do protagonista, da vegetação ou dos marcos estão incompletas."
+        ));
+
+        WorldCollisionMap campPhysics = IsometricCampLayout.createCollisionMap();
+        WorldPosition entrance = new WorldPosition(5, 4);
+        WorldCollisionMap.MoveResult pillarCollision = campPhysics.move(entrance, 0, -1);
+        WorldCollisionMap.MoveResult openMovement = campPhysics.move(entrance, 1, 0);
+        EnumSet<WorldObstacle.Type> physicalObjects = EnumSet.noneOf(WorldObstacle.Type.class);
+        for (WorldObstacle obstacle : campPhysics.getObstacles()) {
+            physicalObjects.add(obstacle.getType());
+        }
+        IsometricAnimation animation = new IsometricAnimation();
+        animation.walk(1, 0, 100L);
+        boolean interpolatedStep = animation.sample(185L, false).getTravelProgress() < 1f
+                && animation.sample(185L, true).getTravelProgress() == 1f;
+        animation.attack(500L);
+        boolean attackPose = animation.actionAt(650L) == IsometricAnimation.Action.ATTACK;
+        animation.hurt(900L);
+        boolean hurtPose = animation.actionAt(1010L) == IsometricAnimation.Action.HURT;
+        animation.block(0, -1, 1300L);
+        boolean physicsPassed = campPhysics.getObstacles().size() == 24
+                && physicalObjects.containsAll(EnumSet.allOf(WorldObstacle.Type.class))
+                && !pillarCollision.isAccepted()
+                && pillarCollision.getPosition().equals(entrance)
+                && pillarCollision.getObstacle().map(
+                    obstacle -> obstacle.getType() == WorldObstacle.Type.PILLAR
+                ).orElse(false)
+                && openMovement.isAccepted()
+                && campPhysics.nearestWalkable(new WorldPosition(1, 6))
+                    .equals(new WorldPosition(2, 6))
+                && interpolatedStep && attackPose && hurtPose
+                && animation.actionAt(1400L) == IsometricAnimation.Action.BLOCKED;
+        results.add(new ModuleCheckScreen.Result(
+                "Animações 2.5D e colisões do cenário",
+                physicsPassed,
+                physicsPassed
+                        ? "Repouso, caminhada, ataque, dano e impacto respeitam movimento reduzido;"
+                                + " 24 árvores, fogueiras, pilares, paredes, ruínas e rochas são sólidos."
+                        : "Uma animação, um obstáculo físico ou a recuperação segura de save falhou."
         ));
 
         CharacterProfile sample;

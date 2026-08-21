@@ -2,7 +2,7 @@
 
 Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 17 concluídos**. A campanha original está jogável com personagem 2.5D personalizável, mapa isométrico em relevo, árvores e construções próprias, arte e áudio offline, regressão integrada e validação do APK em duas versões Android sem conectividade.
+> Estado atual: **Módulos 1 a 18 concluídos**. A campanha original está jogável com personagem 2.5D personalizável e animado, colisões físicas com objetos, mapa isométrico em relevo, árvores e construções próprias, arte e áudio offline e validação do APK em duas versões Android sem conectividade.
 
 ## O que já funciona
 
@@ -10,6 +10,11 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - criação de personagem com nome e modelo isométrico 2.5D configurável sobre pedestal;
 - 12 combinações reais de corpo e pele, com quatro penteados e cinco cores compostos dinamicamente;
 - mesma aparência renderizada na criação, na ficha, no acampamento, no mapa e no combate;
+- animações 2.5D de repouso, caminhada em quatro direções, ataque, dano e impacto contra obstáculos;
+- interpolação de movimento e orientação isométrica respeitando a preferência de movimento reduzido;
+- 24 objetos sólidos no acampamento: árvores, fogueira, pilares, paredes, ruínas e rochas;
+- movimentação e renderização consultando o mesmo mapa físico, sem atravessar objetos nem alterar a posição em uma colisão;
+- reposicionamento seguro de saves antigos que ficaram sobre obstáculos adicionados nesta entrega;
 - 6 origens, 6 atributos, 12 habilidades, 4 talentos e 4 defeitos originais;
 - vida, energia, experiência, níveis e quatro tipos de pontos de progressão;
 - testes de ação com d20, seis dificuldades e quatro resultados possíveis;
@@ -102,7 +107,7 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - recusa de opções que ressuscitariam NPCs, recrutariam companheiros mortos ou tentariam salvar cidades já destruídas;
 - matriz de compatibilidade dos dez schemas históricos, com reabertura idempotente e reconstrução das projeções;
 - regressão integrada de campanha, combate, progressão, exploração, histórico procedural e diário;
-- conferência obrigatória dos relatórios JUnit de 17 módulos e das quatro suítes críticas;
+- conferência obrigatória dos relatórios JUnit de 17 módulos e das sete suítes críticas;
 - instalação real do APK e jornada automatizada em emuladores Android API 26 e 35 em modo avião;
 - manifesto sem a permissão `INTERNET`.
 
@@ -113,7 +118,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | Módulo | Responsabilidade |
 |---|---|
 | `:app` | composição, navegação e ciclo de vida |
-| `:core:model` | regras de domínio e modelos imutáveis |
+| `:core:model` | regras de domínio, mapa físico de colisões e modelos imutáveis |
 | `:core:rules` | dados virtuais e resolução determinística de ações |
 | `:core:combat` | turnos, arena, ataques, dano, estados e IA básica |
 | `:core:exploration` | mapa, regiões, terrenos, locais, viagem e eventos regionais |
@@ -128,7 +133,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:campaign` | conteúdo original, quatro atos e orquestração de narrativa, mundo, NPCs e facções |
 | `:core:data` | codec versionado, schema SQLite, migração, projeções e inspeção de integridade |
 | `:core:ui` | componentes visuais, preferências de acessibilidade e prévia do avatar 2.5D |
-| `:core:media` | projeção, composição do personagem, atlas isométricos, música e efeitos offline |
+| `:core:media` | projeção, animação do personagem, layout físico, atlas isométricos, música e efeitos offline |
 | `:feature:menu` | menu principal |
 | `:feature:character` | criação e ficha do personagem |
 | `:feature:game` | acampamento isométrico navegável |
@@ -196,8 +201,8 @@ python3 ./scripts/smoke-android-emulator.py \
   --api-level 35
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 17** no menu para testar personagem, modelos 2.5D, árvores, construções, progressão, regras, combate, exploração, cinco finais, dez schemas de save, decisões irreversíveis, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 18** no menu para testar personagem, animações 2.5D, colisões físicas, árvores, construções, progressão, regras, combate, exploração, cinco finais, dez schemas de save, decisões irreversíveis, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_17_ACCEPTANCE.md](docs/MODULE_17_ACCEPTANCE.md). A [matriz final de regressão](docs/FINAL_REGRESSION_MATRIX.md) separa o que a CI comprova automaticamente das conferências que ainda dependem de aparelhos físicos reais. A origem e o orçamento dos novos atlas constam em [docs/MODULE_17_ASSETS.md](docs/MODULE_17_ASSETS.md).
+Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_18_ACCEPTANCE.md](docs/MODULE_18_ACCEPTANCE.md). A [matriz final de regressão](docs/FINAL_REGRESSION_MATRIX.md) separa o que a CI comprova automaticamente das conferências que ainda dependem de aparelhos físicos reais. A origem e o orçamento dos atlas constam em [docs/MODULE_17_ASSETS.md](docs/MODULE_17_ASSETS.md).
