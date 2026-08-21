@@ -7,12 +7,15 @@ import android.util.LruCache;
 
 import java.util.Objects;
 
-/** Catálogo único dos recursos visuais originais do Módulo 15. */
+/** Catálogo único dos recursos visuais originais e dos atlas isométricos offline. */
 public final class FantasyArt {
     public enum Sprite {
         ADVENTURER(R.drawable.sprite_adventurer),
         RAIDER(R.drawable.sprite_raider),
-        MIREFANG(R.drawable.sprite_mirefang);
+        MIREFANG(R.drawable.sprite_mirefang),
+        ADVENTURER_APPEARANCES(R.drawable.atlas_adventurers),
+        FOLIAGE(R.drawable.atlas_foliage),
+        LANDMARKS(R.drawable.atlas_landmarks);
 
         private final int resourceId;
 
@@ -23,7 +26,7 @@ public final class FantasyArt {
         public int getResourceId() { return resourceId; }
     }
 
-    private static final LruCache<Integer, Bitmap> BITMAPS = new LruCache<>(6);
+    private static final LruCache<Integer, Bitmap> BITMAPS = new LruCache<>(12);
 
     private FantasyArt() {}
 

@@ -20,7 +20,9 @@ import com.yandelaroli.rpgsolo.core.combat.CombatUnit;
 import com.yandelaroli.rpgsolo.core.combat.GridPosition;
 import com.yandelaroli.rpgsolo.core.media.FantasyArt;
 import com.yandelaroli.rpgsolo.core.media.IsometricCell;
+import com.yandelaroli.rpgsolo.core.media.IsometricCharacterRenderer;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
+import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.ui.UiKit;
 
 import java.util.ArrayList;
@@ -36,15 +38,22 @@ public final class CombatCanvasView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path diamond = new Path();
     private final CellListener listener;
+    private final Appearance appearance;
     private CombatEngine engine;
     private String selectedUnitId;
     private IsometricProjection projection;
     private long feedbackUntil;
     private boolean positiveFeedback;
 
-    public CombatCanvasView(Context context, CombatEngine engine, CellListener listener) {
+    public CombatCanvasView(
+            Context context,
+            CombatEngine engine,
+            Appearance appearance,
+            CellListener listener
+    ) {
         super(context);
         this.engine = engine;
+        this.appearance = appearance;
         this.listener = listener;
         setClickable(true);
         setFocusable(true);
@@ -212,15 +221,23 @@ public final class CombatCanvasView extends View {
                 groundY + projection.getTileHeight() * 0.23f
         ), paint);
 
-        FantasyArt.Sprite spriteType = spriteFor(unit);
-        Bitmap sprite = FantasyArt.sprite(getContext(), spriteType);
-        RectF destination = spriteBounds(sprite, spriteType, centerX, groundY);
-        if (sprite != null) {
-            paint.setAlpha(unit.getTeam() == CombatTeam.PLAYER ? 255 : 244);
-            canvas.drawBitmap(sprite, null, destination, paint);
-            paint.setAlpha(255);
+        RectF destination;
+        if (unit.getTeam() == CombatTeam.PLAYER) {
+            destination = IsometricCharacterRenderer.draw(
+                    getContext(), canvas, paint, appearance,
+                    centerX, groundY, tileWidth * 1.68f
+            );
         } else {
-            drawFallbackUnit(canvas, unit, centerX, groundY, tileWidth);
+            FantasyArt.Sprite spriteType = spriteFor(unit);
+            Bitmap sprite = FantasyArt.sprite(getContext(), spriteType);
+            destination = spriteBounds(sprite, spriteType, centerX, groundY);
+            if (sprite != null) {
+                paint.setAlpha(244);
+                canvas.drawBitmap(sprite, null, destination, paint);
+                paint.setAlpha(255);
+            } else {
+                drawFallbackUnit(canvas, unit, centerX, groundY, tileWidth);
+            }
         }
 
         drawHealth(canvas, unit, destination);

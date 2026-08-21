@@ -107,7 +107,7 @@ public final class ExplorationScreen {
         );
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                UiKit.dp(context, 320)
+                UiKit.dp(context, 360)
         );
         params.setMargins(0, UiKit.dp(context, 4), 0, UiKit.dp(context, 8));
         mapView.setLayoutParams(params);
@@ -181,8 +181,12 @@ public final class ExplorationScreen {
         card.addView(UiKit.sectionTitle(context, "Legenda"));
         card.addView(UiKit.body(
                 context,
-                "C = cidade • M = masmorra • R = ruína • P = ponto de interesse • ? = local ainda não descoberto\n"
-                        + "As linhas douradas separam Campos de Âmbar, Mata dos Sussurros, Brejo de Ferro e Altos Partidos."
+                "Fortaleza iluminada = cidade • portal vermelho = masmorra • observatório partido = ruína"
+                        + " • ponte das lanternas = ponto de interesse.\n"
+                        + "Carvalhos, pinheiros, salgueiros e rochas representam os biomas em relevo."
+                        + " Locais ainda não descobertos aparecem com luz reduzida.\n"
+                        + "As linhas douradas separam Campos de Âmbar, Mata dos Sussurros,"
+                        + " Brejo de Ferro e Altos Partidos."
         ));
         root.addView(card);
     }

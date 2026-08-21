@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 16
+# Arquitetura dos Módulos 1 a 17
 
 ## Princípios
 
@@ -17,7 +17,7 @@
 - **Procedural reproduzível:** `:core:procedural` é Java puro; a seed, a sequência, o tipo, o nível e o bioma determinam todo conteúdo secundário sem consultar relógio ou rede.
 - **Persistência aditiva:** `:core:data` conserva o JSON versionado como fonte canônica e deriva índices SQLite descartáveis; migrar o banco nunca exige apagar ou reescrever saves.
 - **Interface inclusiva:** `:core:ui` aplica texto escalável, alto contraste, cabeçalhos semânticos e alvos de toque mínimos sem misturar preferências visuais com a jornada.
-- **Mídia isolada:** `:core:media` concentra projeção isométrica, arte e áudio; regras e saves não conhecem bitmaps, reprodução ou animação.
+- **Mídia isolada:** `:core:media` concentra projeção isométrica, atlas, composição de aparência, arte e áudio; regras e saves não conhecem bitmaps, reprodução ou animação.
 - **Diário sem acoplamento:** `:core:journal` projeta missões da campanha, narrativas, mundiais e políticas em uma consulta comum, preservando identificadores e estados por escopo.
 - **Dependências apontam para o núcleo:** as features conhecem apenas os contratos e componentes de que precisam.
 - **Estado explícito:** os objetos de personagem e save são imutáveis; alterações produzem novas instâncias.
@@ -147,6 +147,8 @@ flowchart TD
     procedural --> model
     rules --> model
     ui --> model
+    ui --> media
+    media --> model
     data --> model
 ```
 
@@ -169,7 +171,7 @@ A interface usa `RandomDiceRoller`; os testes injetam valores fixos ou sementes 
 3. O motor valida ações, alcance, ocupação, energia e alvo antes de alterar o estado.
 4. Ataques usam d20 e a mesma classificação de críticos de `RuleEngine`; o dano usa o dado da arma ou habilidade.
 5. No turno inimigo, os estados são processados e a IA escolhe entre ataque adjacente, ataque à distância e aproximação.
-6. `CombatCanvasView` projeta a grade em losangos, desenha sprites por profundidade e converte o toque à célula lógica sem alterar o motor.
+6. `CombatCanvasView` projeta a grade em losangos, compõe a aparência 2.5D salva do protagonista, desenha sprites por profundidade e converte o toque à célula lógica sem alterar o motor.
 
 A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, energia e inimigos não são gravados no save; somente a carga persistente fornece bônus ao novo treinamento, sem transformar a arena em combate de campanha.
 
@@ -179,7 +181,7 @@ A arena é recriada ao entrar ou reiniciar o treinamento. Seus pontos de vida, e
 2. `ExplorationEngine` recebe o progresso salvo e valida movimento cardinal, bordas e terreno intransponível.
 3. Uma viagem válida soma as horas do terreno, marca a célula visitada e descobre o local presente nela.
 4. `TravelEventTable` usa d6 injetável para decidir e selecionar um evento da região de destino.
-5. `ExplorationScreen` apresenta status, inspeção, descobertas e histórico; `ExplorationMapView` usa a projeção isométrica compartilhada para desenhar e traduzir toques.
+5. `ExplorationScreen` apresenta status, inspeção, descobertas e histórico; `ExplorationMapView` usa a projeção compartilhada, extruda o terreno e ordena árvores, rochas, construções e o protagonista pela profundidade, preservando a tradução dos toques.
 6. Cada mudança produz um novo `ExplorationProgress`, integrado ao autosave por `MainActivity`.
 
 Os eventos desta etapa são sinais de viagem, sem escolhas ou consequências mecânicas. Isso mantém o mapa independente do motor narrativo conectado pela composição do aplicativo.

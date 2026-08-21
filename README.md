@@ -2,12 +2,14 @@
 
 Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 16 concluídos**. A campanha original está jogável com apresentação isométrica, arte e áudio offline, matriz integrada de regressão, migração histórica de saves e validação automatizada do APK em duas versões Android sem conectividade.
+> Estado atual: **Módulos 1 a 17 concluídos**. A campanha original está jogável com personagem 2.5D personalizável, mapa isométrico em relevo, árvores e construções próprias, arte e áudio offline, regressão integrada e validação do APK em duas versões Android sem conectividade.
 
 ## O que já funciona
 
 - menu principal com nova jornada, continuação, exclusão do save e autoverificação;
-- criação de personagem com nome e avatar 2D configurável;
+- criação de personagem com nome e modelo isométrico 2.5D configurável sobre pedestal;
+- 12 combinações reais de corpo e pele, com quatro penteados e cinco cores compostos dinamicamente;
+- mesma aparência renderizada na criação, na ficha, no acampamento, no mapa e no combate;
 - 6 origens, 6 atributos, 12 habilidades, 4 talentos e 4 defeitos originais;
 - vida, energia, experiência, níveis e quatro tipos de pontos de progressão;
 - testes de ação com d20, seis dificuldades e quatro resultados possíveis;
@@ -19,7 +21,8 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - dois inimigos com IA para atacar, disparar ou avançar conforme a distância;
 - vitória, derrota, reinício da arena e registro legível das ações;
 - mapa isométrico de 12 por 8 células com quatro regiões e seis tipos de terreno;
-- cidades, masmorras, ruínas e pontos de interesse descobertos durante a viagem;
+- cidades, masmorras, ruínas e pontos de interesse representados por miniaturas arquitetônicas próprias;
+- carvalhos, pinheiros, salgueiros e rochas isométricos, com ordenação por profundidade e terreno em relevo;
 - terreno intransponível, tempo de viagem e eventos aleatórios específicos de cada região;
 - inspeção por toque, histórico de viagem e progresso da exploração persistido no save;
 - motor narrativo genérico com atos, cenas, condições e consequências;
@@ -90,7 +93,7 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - cenário do Farol de Âmbar e retratos de Brann, Maelis e Vesper integrados ao menu e à campanha;
 - acampamento, mapa e arena com profundidade, sombras, névoa e animações sutis desativáveis;
 - trilha ambiente procedural em Ogg Vorbis e seis efeitos PCM originais, reproduzidos totalmente offline;
-- pacote de mídia validado automaticamente e limitado a aproximadamente 314 KB;
+- pacote de oito imagens e sete áudios validado automaticamente e limitado a aproximadamente 713 KB;
 - cena isométrica em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -99,7 +102,7 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - recusa de opções que ressuscitariam NPCs, recrutariam companheiros mortos ou tentariam salvar cidades já destruídas;
 - matriz de compatibilidade dos dez schemas históricos, com reabertura idempotente e reconstrução das projeções;
 - regressão integrada de campanha, combate, progressão, exploração, histórico procedural e diário;
-- conferência obrigatória dos relatórios JUnit de 17 módulos e das três suítes finais;
+- conferência obrigatória dos relatórios JUnit de 17 módulos e das quatro suítes críticas;
 - instalação real do APK e jornada automatizada em emuladores Android API 26 e 35 em modo avião;
 - manifesto sem a permissão `INTERNET`.
 
@@ -124,8 +127,8 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:journal` | agregação, ordenação e filtros de missões entre domínios independentes |
 | `:core:campaign` | conteúdo original, quatro atos e orquestração de narrativa, mundo, NPCs e facções |
 | `:core:data` | codec versionado, schema SQLite, migração, projeções e inspeção de integridade |
-| `:core:ui` | componentes visuais, preferências de acessibilidade e avatar 2D |
-| `:core:media` | projeção isométrica, catálogo de arte, música e efeitos offline |
+| `:core:ui` | componentes visuais, preferências de acessibilidade e prévia do avatar 2.5D |
+| `:core:media` | projeção, composição do personagem, atlas isométricos, música e efeitos offline |
 | `:feature:menu` | menu principal |
 | `:feature:character` | criação e ficha do personagem |
 | `:feature:game` | acampamento isométrico navegável |
@@ -193,8 +196,8 @@ python3 ./scripts/smoke-android-emulator.py \
   --api-level 35
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 16** no menu para testar personagem, progressão, regras, combate, exploração, cinco finais, dez schemas de save, decisões irreversíveis, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 17** no menu para testar personagem, modelos 2.5D, árvores, construções, progressão, regras, combate, exploração, cinco finais, dez schemas de save, decisões irreversíveis, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_16_ACCEPTANCE.md](docs/MODULE_16_ACCEPTANCE.md). A [matriz final de regressão](docs/FINAL_REGRESSION_MATRIX.md) separa o que a CI comprova automaticamente das conferências que ainda dependem de aparelhos físicos reais.
+Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_17_ACCEPTANCE.md](docs/MODULE_17_ACCEPTANCE.md). A [matriz final de regressão](docs/FINAL_REGRESSION_MATRIX.md) separa o que a CI comprova automaticamente das conferências que ainda dependem de aparelhos físicos reais. A origem e o orçamento dos novos atlas constam em [docs/MODULE_17_ASSETS.md](docs/MODULE_17_ASSETS.md).

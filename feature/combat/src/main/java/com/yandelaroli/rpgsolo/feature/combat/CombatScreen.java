@@ -110,7 +110,7 @@ public final class CombatScreen {
     }
 
     private void addArena(LinearLayout root) {
-        canvas = new CombatCanvasView(context, engine, this::selectCell);
+        canvas = new CombatCanvasView(context, engine, character.getAppearance(), this::selectCell);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 UiKit.dp(context, 310)
