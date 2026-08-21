@@ -141,7 +141,7 @@ class Device:
         raise SmokeFailure("A autoverificação interna não terminou em quatro minutos.")
 
 
-def enable_airplane_mode() -> None:
+def enable_airplane_mode(api_level: int) -> None:
     shell("settings", "put", "global", "airplane_mode_on", "1")
     shell(
         "am",
@@ -153,11 +153,18 @@ def enable_airplane_mode() -> None:
         "true",
         check=False,
     )
-    shell("svc", "wifi", "disable")
-    shell("svc", "data", "disable")
+    if api_level >= 29:
+        shell("svc", "wifi", "disable")
+        shell("svc", "data", "disable")
     if shell("settings", "get", "global", "airplane_mode_on").strip() != "1":
         raise SmokeFailure("O emulador não entrou em modo avião.")
-    print("Conectividade: modo avião ativado; Wi-Fi e dados móveis desligados.", flush=True)
+    if api_level >= 29:
+        print("Conectividade: modo avião ativado; Wi-Fi e dados móveis desligados.", flush=True)
+    else:
+        print(
+            "Conectividade: modo avião ativado; o Android antigo gerencia seus rádios sem comandos privilegiados.",
+            flush=True,
+        )
 
 
 def launch() -> None:
@@ -215,7 +222,7 @@ def run(apk: Path, expected_api: int) -> None:
         raise SmokeFailure(f"API incorreta: esperada {expected_api}, encontrada {actual_api}.")
 
     adb("install", "-r", str(apk))
-    enable_airplane_mode()
+    enable_airplane_mode(expected_api)
     launch()
     device = Device()
     device.wait_for("RPG SOLO OFFLINE")
