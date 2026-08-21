@@ -2,13 +2,14 @@
 
 Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 18 concluídos**. A campanha original está jogável com personagem 2.5D personalizável e animado, colisões físicas com objetos, mapa isométrico em relevo, árvores e construções próprias, arte e áudio offline e validação do APK em duas versões Android sem conectividade.
+> Estado atual: **Módulos 1 a 19 concluídos**. A campanha original está jogável com personagem 2.5D personalizável e animado, cabelos ajustados a cada corpo, colisões físicas, terrenos isométricos texturizados em relevo, árvores opacas, fogueira detalhada, arte e áudio offline e validação do APK em duas versões Android sem conectividade.
 
 ## O que já funciona
 
 - menu principal com nova jornada, continuação, exclusão do save e autoverificação;
 - criação de personagem com nome e modelo isométrico 2.5D configurável sobre pedestal;
 - 12 combinações reais de corpo e pele, com quatro penteados e cinco cores compostos dinamicamente;
+- cabelo posicionado e dimensionado sobre o crânio real de cada corpo e tom de pele, sem deslocamento nos modelos leve, equilibrado ou robusto;
 - mesma aparência renderizada na criação, na ficha, no acampamento, no mapa e no combate;
 - animações 2.5D de repouso, caminhada em quatro direções, ataque, dano e impacto contra obstáculos;
 - interpolação de movimento e orientação isométrica respeitando a preferência de movimento reduzido;
@@ -26,6 +27,9 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - dois inimigos com IA para atacar, disparar ou avançar conforme a distância;
 - vitória, derrota, reinício da arena e registro legível das ações;
 - mapa isométrico de 12 por 8 células com quatro regiões e seis tipos de terreno;
+- estrada, gramado, floresta, colinas, pântano e água com texturas exclusivas, alturas próprias e faces laterais extrudadas em 2.5D;
+- acampamento com chão isométrico texturizado, caminhos de pedra e uma fogueira original com lenha, pedras, brasas e chamas;
+- árvores e rochas totalmente opacas tanto no acampamento quanto nas regiões ainda não visitadas;
 - cidades, masmorras, ruínas e pontos de interesse representados por miniaturas arquitetônicas próprias;
 - carvalhos, pinheiros, salgueiros e rochas isométricos, com ordenação por profundidade e terreno em relevo;
 - terreno intransponível, tempo de viagem e eventos aleatórios específicos de cada região;
@@ -98,7 +102,7 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - cenário do Farol de Âmbar e retratos de Brann, Maelis e Vesper integrados ao menu e à campanha;
 - acampamento, mapa e arena com profundidade, sombras, névoa e animações sutis desativáveis;
 - trilha ambiente procedural em Ogg Vorbis e seis efeitos PCM originais, reproduzidos totalmente offline;
-- pacote de oito imagens e sete áudios validado automaticamente e limitado a aproximadamente 713 KB;
+- pacote de dez imagens e sete áudios validado automaticamente e limitado a aproximadamente 846 KB;
 - cena isométrica em `Canvas` com movimento por grade;
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
@@ -107,7 +111,7 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - recusa de opções que ressuscitariam NPCs, recrutariam companheiros mortos ou tentariam salvar cidades já destruídas;
 - matriz de compatibilidade dos dez schemas históricos, com reabertura idempotente e reconstrução das projeções;
 - regressão integrada de campanha, combate, progressão, exploração, histórico procedural e diário;
-- conferência obrigatória dos relatórios JUnit de 17 módulos e das sete suítes críticas;
+- conferência obrigatória dos relatórios JUnit de 17 módulos e de nove suítes críticas;
 - instalação real do APK e jornada automatizada em emuladores Android API 26 e 35 em modo avião;
 - manifesto sem a permissão `INTERNET`.
 
@@ -133,7 +137,7 @@ Há um único jogador real e um único slot de save nesta etapa.
 | `:core:campaign` | conteúdo original, quatro atos e orquestração de narrativa, mundo, NPCs e facções |
 | `:core:data` | codec versionado, schema SQLite, migração, projeções e inspeção de integridade |
 | `:core:ui` | componentes visuais, preferências de acessibilidade e prévia do avatar 2.5D |
-| `:core:media` | projeção, animação do personagem, layout físico, atlas isométricos, música e efeitos offline |
+| `:core:media` | projeção, animação, âncoras corporais, materiais texturizados, layout físico, atlas isométricos, música e efeitos offline |
 | `:feature:menu` | menu principal |
 | `:feature:character` | criação e ficha do personagem |
 | `:feature:game` | acampamento isométrico navegável |
@@ -201,8 +205,8 @@ python3 ./scripts/smoke-android-emulator.py \
   --api-level 35
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 18** no menu para testar personagem, animações 2.5D, colisões físicas, árvores, construções, progressão, regras, combate, exploração, cinco finais, dez schemas de save, decisões irreversíveis, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
+O próprio jogo oferece **Verificar os Módulos 1 a 19** no menu para testar personagem, cabelos adaptativos, animações 2.5D, colisões físicas, árvores opacas, terreno texturizado, fogueira detalhada, construções, progressão, regras, combate, exploração, cinco finais, dez schemas de save, decisões irreversíveis, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_18_ACCEPTANCE.md](docs/MODULE_18_ACCEPTANCE.md). A [matriz final de regressão](docs/FINAL_REGRESSION_MATRIX.md) separa o que a CI comprova automaticamente das conferências que ainda dependem de aparelhos físicos reais. A origem e o orçamento dos atlas constam em [docs/MODULE_17_ASSETS.md](docs/MODULE_17_ASSETS.md).
+Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_19_ACCEPTANCE.md](docs/MODULE_19_ACCEPTANCE.md). A [matriz final de regressão](docs/FINAL_REGRESSION_MATRIX.md) separa o que a CI comprova automaticamente das conferências que ainda dependem de aparelhos físicos reais. A origem e o orçamento dos recursos mais recentes constam em [docs/MODULE_19_ASSETS.md](docs/MODULE_19_ASSETS.md).

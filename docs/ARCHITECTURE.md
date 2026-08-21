@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 18
+# Arquitetura dos Módulos 1 a 19
 
 ## Princípios
 
@@ -295,7 +295,7 @@ As preferências de interface e mídia não representam uma decisão do personag
 
 1. `IsometricProjection.fit` calcula uma câmera 2:1 que cabe na área disponível sem conhecer Android ou qualquer domínio.
 2. Acampamento, exploração e combate consultam os centros projetados e desenham losangos em ordem de profundidade; mapas interativos usam a transformação inversa para selecionar células.
-3. `FantasyArt` carrega cinco WebP originais por um catálogo pequeno e mantém cache; cada cena conserva desenho geométrico como fallback.
+3. `FantasyArt` carrega dez WebP originais por um catálogo pequeno e mantém cache; cada cena conserva desenho geométrico como fallback.
 4. `FantasyAudio` pré-carrega seis efeitos em `SoundPool` e mantém uma faixa ambiente em `MediaPlayer`; exceções são absorvidas porque texto e regras continuam canônicos.
 5. `MainActivity` sincroniza a reprodução com primeiro plano, pausa e preferências, liberando recursos no encerramento.
 6. Seleção, fogo e impacto usam o relógio apenas para interpolação visual; movimento reduzido substitui essas animações por estados estáticos.
@@ -314,6 +314,17 @@ O Módulo 15 não modifica `SaveGame`, o codec JSON, o SQLite ou os motores. A a
 7. A preferência de movimento reduzido elimina todas as transformações e interpolações, mantendo navegação, colisão, feedback textual e resultado mecânico intactos.
 
 No mapa regional, árvores representam um bioma navegável, não o tronco físico de uma única célula: portanto, apenas os terrenos intransponíveis já definidos impedem viagens. Isso preserva o acesso a cidades, ruínas, missões e demais pontos de interesse.
+
+## Fluxo dos materiais, da vegetação e do cabelo
+
+1. `IsometricSpriteAtlas.terrain` particiona um atlas opaco 3 × 2 nos seis materiais canônicos: estrada, gramado, floresta, colinas, pântano e água.
+2. `IsometricTerrainVisuals` determina espessura, altura da superfície e variação reproduzível para cada célula; colinas ficam elevadas e a água é rebaixada.
+3. `ExplorationMapView` e `WorldCanvasView` recortam os materiais dentro dos losangos projetados e desenham duas faces laterais iluminadas de forma diferente, produzindo volume real no mapa e no acampamento.
+4. A névoa de descoberta escurece apenas o chão. Árvores, ruínas e rochas restauram a cor e a opacidade máximas após desenhar a sombra, impedindo que o alfa semitransparente contamine o bitmap.
+5. `IsometricCharacterAnchors` calibra posição horizontal, altura e escala do couro cabeludo de cada corpo; uma correção adicional acompanha as quatro linhas de pele do atlas.
+6. `IsometricCharacterRenderer` usa essa âncora para compor penteados curtos, longos ou trançados em todas as telas, sem modificar a aparência persistida.
+7. A fogueira usa um sprite transparente com pedras, lenha, brasas e chamas; um brilho radial local anima somente a apresentação e respeita movimento reduzido.
+8. O verificador distingue atlas opacos VP8 de sprites transparentes VP8X, valida as grades, o canal alfa, as dimensões e o teto de 900.000 bytes para toda a mídia.
 
 ## Fluxo da regressão final
 

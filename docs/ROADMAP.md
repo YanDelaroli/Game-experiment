@@ -1,6 +1,6 @@
 # Roadmap modular
 
-A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os dezesseis módulos originais e os dois refinamentos isométricos adicionais estão implementados e possuem critérios próprios de aceitação.
+A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os dezesseis módulos originais e os três refinamentos isométricos adicionais estão implementados e possuem critérios próprios de aceitação.
 
 | Módulo | Estado | Entrega testável |
 |---:|---|---|
@@ -22,6 +22,7 @@ A ordem abaixo transforma a lista de requisitos em incrementos verificáveis. Os
 | 16 | Concluído | Regressão integrada, migração dos dez schemas, cinco finais, coerência narrativa e APK offline em Android API 26/35 |
 | 17 | Concluído | Protagonista 2.5D configurável, árvores realistas, terreno em relevo e miniaturas isométricas para cidades, masmorras, ruínas e pontos de interesse |
 | 18 | Concluído | Animações 2.5D de repouso, caminhada, ataque, dano e impacto, com colisões físicas contra árvores, fogueira, pilares, paredes, ruínas e rochas |
+| 19 | Concluído | Terrenos texturizados e extrudados em 2.5D, árvores opacas, cabelos calibrados para cada corpo e fogueira isométrica detalhada |
 
 ## Regra de avanço
 
@@ -47,3 +48,5 @@ O Módulo 16 fecha a regressão sem adicionar novos sistemas: percorre exaustiva
 O Módulo 17 aprofunda a identidade visual solicitada: o avatar geométrico dá lugar a doze personagens realistas e cabelos compostos; árvores, rochas e construções recebem atlas transparentes próprios; o mapa passa a organizar elementos em relevo por profundidade. A mesma aparência acompanha criação, ficha, acampamento, mapa e arena sem alterar saves, banco ou regras existentes.
 
 O Módulo 18 dá vida ao personagem com poses interpoladas e orientação nas quatro direções. Um mapa físico imutável é compartilhado entre desenho e movimentação: árvores, fogueira, pilares, paredes, ruínas e rochas não podem ser atravessados. Posições antigas sobre objetos novos são deslocadas para a célula livre mais próxima, preservando o schema 10, o SQLite v2 e todas as campanhas existentes.
+
+O Módulo 19 substitui o chão liso por seis materiais originais com relevo, altura e faces laterais distintas. As árvores deixam de herdar a transparência das sombras ou da névoa de exploração; os penteados seguem âncoras próprias para cada corpo e pele; a fogueira passa a usar uma ilustração realista com lenha, pedras, brasas e chama animada. Tudo permanece local, preservando colisões, saves schema 10 e SQLite v2.

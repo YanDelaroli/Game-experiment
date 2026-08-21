@@ -107,9 +107,10 @@ public final class IsometricCharacterRenderer {
         if (appearance.getHairStyle() == Appearance.HairStyle.SHAVED) return;
 
         float scale = destination.height();
-        float centerX = destination.centerX() + destination.width() * 0.012f;
-        float crownY = destination.top + scale * 0.052f;
-        float radius = scale * 0.044f;
+        IsometricCharacterAnchors.Head head = IsometricCharacterAnchors.head(appearance);
+        float centerX = destination.left + destination.width() * head.getCenterXFraction();
+        float crownY = destination.top + scale * head.getCrownYFraction();
+        float radius = scale * head.getRadiusFraction();
         int base = Color.parseColor(appearance.getHairColor().getColorHex());
         int shade = mix(base, Color.BLACK, 0.38f);
         int highlight = mix(base, Color.rgb(255, 225, 171), 0.34f);

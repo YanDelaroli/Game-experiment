@@ -8,6 +8,7 @@ import java.util.Objects;
 public final class IsometricSpriteAtlas {
     public enum Foliage { OAK, PINE, WILLOW, ROCKS }
     public enum Landmark { CITY, DUNGEON, RUIN, POINT_OF_INTEREST }
+    public enum Terrain { ROAD, GRASSLAND, FOREST, HILLS, SWAMP, WATER }
 
     private IsometricSpriteAtlas() {}
 
@@ -27,6 +28,11 @@ public final class IsometricSpriteAtlas {
     public static Tile landmark(Landmark landmark) {
         int index = Objects.requireNonNull(landmark, "O marco é obrigatório.").ordinal();
         return new Tile(index % 2, index / 2, 2, 2);
+    }
+
+    public static Tile terrain(Terrain terrain) {
+        int index = Objects.requireNonNull(terrain, "O terreno é obrigatório.").ordinal();
+        return new Tile(index % 3, index / 3, 3, 2);
     }
 
     public static final class Tile {

@@ -212,6 +212,7 @@ def create_character(device: Device, name: str) -> None:
         device.tap_text(skill, exact=False)
     device.tap_text("Criar e iniciar")
     device.wait_for("Acampamento")
+    device.wait_for("terreno texturizado e fogueira detalhada", exact=False)
     print(
         f"Personagem {name} criado offline com avatar 2.5D robusto, atributos e habilidades válidos.",
         flush=True,
@@ -221,7 +222,7 @@ def create_character(device: Device, name: str) -> None:
 def verify_navigation(device: Device) -> None:
     device.tap_text("Explorar o mapa da Fronteira")
     device.wait_for("Mapa da Fronteira")
-    device.wait_for("Mapa isométrico 2.5D da Fronteira com árvores", exact=False)
+    device.wait_for("Mapa isométrico 2.5D da Fronteira com árvores visíveis, terreno texturizado", exact=False)
     shell("input", "keyevent", "4")
     device.wait_for("Acampamento")
 
@@ -258,9 +259,9 @@ def run(apk: Path, expected_api: int) -> None:
     device = Device()
     device.wait_for("RPG SOLO OFFLINE")
 
-    device.tap_text("Verificar os Módulos 1 a 18")
+    device.tap_text("Verificar os Módulos 1 a 19")
     passed, total = device.wait_for_checks()
-    if passed != total or total < 24:
+    if passed != total or total < 25:
         raise SmokeFailure(f"Autoverificação incompleta: {passed}/{total} aprovadas.")
     print(f"Autoverificação: {passed}/{total} sistemas aprovados em Android API {actual_api}.", flush=True)
 

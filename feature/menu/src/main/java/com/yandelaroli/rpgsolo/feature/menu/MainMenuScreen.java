@@ -53,7 +53,7 @@ public final class MainMenuScreen {
         emblem.setTextColor(UiKit.primaryColor(context));
         root.addView(emblem);
         root.addView(UiKit.title(context, "RPG SOLO OFFLINE"));
-        root.addView(UiKit.subtitle(context, "O Véu de Cinzas • Entrega 18"));
+        root.addView(UiKit.subtitle(context, "O Véu de Cinzas • Entrega 19"));
 
         LinearLayout statusCard = UiKit.card(context);
         statusCard.addView(UiKit.sectionTitle(context, hasSave ? "Jornada encontrada" : "Nenhuma jornada iniciada"));
@@ -76,7 +76,7 @@ public final class MainMenuScreen {
         settingsButton.setOnClickListener(view -> listener.onOpenInterfaceSettings());
         root.addView(settingsButton);
 
-        Button checkButton = UiKit.secondaryButton(context, "Verificar os Módulos 1 a 18");
+        Button checkButton = UiKit.secondaryButton(context, "Verificar os Módulos 1 a 19");
         checkButton.setOnClickListener(view -> listener.onRunModuleChecks());
         root.addView(checkButton);
 

@@ -25,6 +25,7 @@ import com.yandelaroli.rpgsolo.core.media.IsometricCell;
 import com.yandelaroli.rpgsolo.core.media.IsometricCharacterRenderer;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
 import com.yandelaroli.rpgsolo.core.media.IsometricSpriteAtlas;
+import com.yandelaroli.rpgsolo.core.media.IsometricTerrainVisuals;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.ExplorationProgress;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
@@ -155,7 +156,7 @@ public final class ExplorationMapView extends View {
                 WorldPosition position = new WorldPosition(column, row);
                 ExplorationTile tile = map.getTile(position);
                 float centerX = projection.centerX(column, row);
-                float centerY = projection.centerY(column, row);
+                float centerY = surfaceCenterY(column, row);
                 int color = terrainColor(tile.getTerrain(), (column + row) % 2 == 0);
                 drawTileSides(canvas, centerX, centerY, tile.getTerrain(), color);
                 diamond(centerX, centerY);
@@ -163,10 +164,13 @@ public final class ExplorationMapView extends View {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(color);
                 canvas.drawPath(diamond, paint);
+                drawTerrainTexture(canvas, tile.getTerrain(), column, row, centerX, centerY);
                 drawTerrainDetail(canvas, tile.getTerrain(), column, row, centerX, centerY);
 
                 if (!progress.hasVisited(position)) {
-                    paint.setColor(Color.argb(145, 7, 11, 16));
+                    paint.setColor(Color.argb(
+                            IsometricTerrainVisuals.terrainFogOpacity(false), 7, 11, 16
+                    ));
                     canvas.drawPath(diamond, paint);
                 }
 
@@ -189,8 +193,7 @@ public final class ExplorationMapView extends View {
         float halfWidth = projection.getTileWidth() * 0.5f;
         float halfHeight = projection.getTileHeight() * 0.5f;
         float thickness = projection.getTileHeight()
-                * (terrain == TerrainType.HILLS ? 0.30f
-                : terrain == TerrainType.WATER ? 0.08f : 0.16f);
+                * IsometricTerrainVisuals.thickness(terrainMaterial(terrain));
 
         paint.setStyle(Paint.Style.FILL);
         side.reset();
@@ -199,8 +202,13 @@ public final class ExplorationMapView extends View {
         side.lineTo(centerX, centerY + halfHeight + thickness);
         side.lineTo(centerX - halfWidth, centerY + thickness);
         side.close();
-        paint.setColor(shade(surfaceColor, 0.63f));
+        paint.setShader(new LinearGradient(
+                centerX - halfWidth, centerY, centerX, centerY + halfHeight + thickness,
+                shade(surfaceColor, 0.82f), shade(surfaceColor, 0.40f),
+                Shader.TileMode.CLAMP
+        ));
         canvas.drawPath(side, paint);
+        paint.setShader(null);
 
         side.reset();
         side.moveTo(centerX, centerY + halfHeight);
@@ -208,8 +216,60 @@ public final class ExplorationMapView extends View {
         side.lineTo(centerX + halfWidth, centerY + thickness);
         side.lineTo(centerX, centerY + halfHeight + thickness);
         side.close();
-        paint.setColor(shade(surfaceColor, 0.45f));
+        paint.setShader(new LinearGradient(
+                centerX + halfWidth, centerY, centerX, centerY + halfHeight + thickness,
+                shade(surfaceColor, 0.57f), shade(surfaceColor, 0.26f),
+                Shader.TileMode.CLAMP
+        ));
         canvas.drawPath(side, paint);
+        paint.setShader(null);
+
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1f, thickness * 0.10f));
+        paint.setColor(Color.argb(88, 26, 21, 17));
+        canvas.drawLine(centerX - halfWidth, centerY + thickness * 0.52f,
+                centerX, centerY + halfHeight + thickness * 0.52f, paint);
+        canvas.drawLine(centerX, centerY + halfHeight + thickness * 0.52f,
+                centerX + halfWidth, centerY + thickness * 0.52f, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawTerrainTexture(
+            Canvas canvas, TerrainType terrain, int column, int row,
+            float centerX, float centerY
+    ) {
+        Bitmap atlas = FantasyArt.sprite(getContext(), FantasyArt.Sprite.TERRAIN_MATERIALS);
+        if (atlas == null) return;
+        Rect source = sourceBounds(atlas,
+                IsometricSpriteAtlas.terrain(terrainMaterial(terrain)));
+        int variant = IsometricTerrainVisuals.textureVariant(column, row);
+        int horizontalInset = Math.max(1, source.width() / 7);
+        int verticalInset = Math.max(1, source.height() / 7);
+        int offsetX = (variant & 1) == 0 ? 0 : horizontalInset;
+        int offsetY = (variant & 2) == 0 ? 0 : verticalInset;
+        Rect sample = new Rect(source.left + offsetX, source.top + offsetY,
+                source.right - horizontalInset + offsetX,
+                source.bottom - verticalInset + offsetY);
+        RectF destination = new RectF(
+                centerX - projection.getTileWidth() * 0.5f,
+                centerY - projection.getTileHeight() * 0.5f,
+                centerX + projection.getTileWidth() * 0.5f,
+                centerY + projection.getTileHeight() * 0.5f
+        );
+        int savedCanvas = canvas.save();
+        canvas.clipPath(diamond);
+        paint.setShader(null);
+        paint.setColor(Color.WHITE);
+        paint.setAlpha(255);
+        canvas.drawBitmap(atlas, sample, destination, paint);
+        paint.setShader(new LinearGradient(
+                destination.left, destination.top, destination.right, destination.bottom,
+                Color.argb(36, 251, 225, 175), Color.argb(62, 5, 9, 12),
+                Shader.TileMode.CLAMP
+        ));
+        canvas.drawRect(destination, paint);
+        paint.setShader(null);
+        canvas.restoreToCount(savedCanvas);
     }
 
     private void drawTerrainDetail(
@@ -262,7 +322,7 @@ public final class ExplorationMapView extends View {
         if (vertical > 0 && vertical < map.getWidth()) {
             for (int row = 0; row < map.getHeight(); row++) {
                 float x = projection.centerX(vertical - 1, row);
-                float y = projection.centerY(vertical - 1, row);
+                float y = surfaceCenterY(vertical - 1, row);
                 canvas.drawLine(x + projection.getTileWidth() * 0.5f, y,
                         x, y + projection.getTileHeight() * 0.5f, paint);
             }
@@ -272,7 +332,7 @@ public final class ExplorationMapView extends View {
         if (horizontal > 0 && horizontal < map.getHeight()) {
             for (int column = 0; column < map.getWidth(); column++) {
                 float x = projection.centerX(column, horizontal - 1);
-                float y = projection.centerY(column, horizontal - 1);
+                float y = surfaceCenterY(column, horizontal - 1);
                 canvas.drawLine(x, y + projection.getTileHeight() * 0.5f,
                         x - projection.getTileWidth() * 0.5f, y, paint);
             }
@@ -289,7 +349,7 @@ public final class ExplorationMapView extends View {
                 ExplorationLocation location = map.findLocationAt(position).orElse(null);
                 boolean isPlayer = progress.getCurrentPosition().equals(position);
                 float centerX = projection.centerX(column, row);
-                float groundY = projection.centerY(column, row)
+                float groundY = surfaceCenterY(column, row)
                         + projection.getTileHeight() * 0.16f;
 
                 if (location == null && !isPlayer) {
@@ -339,7 +399,8 @@ public final class ExplorationMapView extends View {
                 centerX - width * 0.30f, groundY - projection.getTileHeight() * 0.10f,
                 centerX + width * 0.30f, groundY + projection.getTileHeight() * 0.17f
         ), paint);
-        paint.setAlpha(progress.hasVisited(position) ? 255 : 158);
+        paint.setColor(Color.WHITE);
+        paint.setAlpha(IsometricTerrainVisuals.foliageOpacity(progress.hasVisited(position)));
         canvas.drawBitmap(atlas, source, new RectF(
                 centerX - width * 0.50f, groundY - height,
                 centerX + width * 0.50f, groundY
@@ -386,7 +447,7 @@ public final class ExplorationMapView extends View {
     private void drawSelection(Canvas canvas) {
         if (selectedPosition == null) return;
         float centerX = projection.centerX(selectedPosition.getX(), selectedPosition.getY());
-        float centerY = projection.centerY(selectedPosition.getX(), selectedPosition.getY());
+        float centerY = surfaceCenterY(selectedPosition.getX(), selectedPosition.getY());
         diamond(centerX, centerY);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.argb(46, 237, 180, 79));
@@ -444,6 +505,24 @@ public final class ExplorationMapView extends View {
         }
     }
 
+    private IsometricSpriteAtlas.Terrain terrainMaterial(TerrainType terrain) {
+        switch (terrain) {
+            case ROAD: return IsometricSpriteAtlas.Terrain.ROAD;
+            case GRASSLAND: return IsometricSpriteAtlas.Terrain.GRASSLAND;
+            case FOREST: return IsometricSpriteAtlas.Terrain.FOREST;
+            case HILLS: return IsometricSpriteAtlas.Terrain.HILLS;
+            case SWAMP: return IsometricSpriteAtlas.Terrain.SWAMP;
+            case WATER:
+            default: return IsometricSpriteAtlas.Terrain.WATER;
+        }
+    }
+
+    private float surfaceCenterY(int column, int row) {
+        TerrainType terrain = map.getTile(new WorldPosition(column, row)).getTerrain();
+        return projection.centerY(column, row) - projection.getTileHeight()
+                * IsometricTerrainVisuals.surfaceLift(terrainMaterial(terrain));
+    }
+
     private int locationColor(LocationType type) {
         switch (type) {
             case CITY: return Color.rgb(58, 126, 176);
@@ -496,8 +575,8 @@ public final class ExplorationMapView extends View {
                 : " Célula selecionada " + (selectedPosition.getX() + 1) + ", "
                         + (selectedPosition.getY() + 1) + ".";
         setContentDescription(
-                "Mapa isométrico 2.5D da Fronteira com árvores, rochas, cidades, "
-                        + "masmorras e ruínas em relevo. Doze por oito células. Personagem em "
+                "Mapa isométrico 2.5D da Fronteira com árvores visíveis, terreno texturizado, "
+                        + "rochas, cidades, masmorras e ruínas em relevo. Doze por oito células. Personagem em "
                         + (current.getX() + 1) + ", " + (current.getY() + 1) + "."
                         + selection + " Aparência: " + appearance.getBodyType()
                         + ", pele " + appearance.getSkinTone()

@@ -15,9 +15,11 @@ IMAGES = {
     "atlas_adventurers.webp",
     "atlas_foliage.webp",
     "atlas_landmarks.webp",
+    "atlas_terrain_materials.webp",
     "campaign_veil_of_ashes.webp",
     "companions_atlas.webp",
     "sprite_adventurer.webp",
+    "sprite_campfire.webp",
     "sprite_raider.webp",
     "sprite_mirefang.webp",
 }
@@ -26,6 +28,14 @@ ATLAS_GRIDS = {
     "atlas_adventurers.webp": (3, 4, 768, 1152),
     "atlas_foliage.webp": (2, 2, 768, 768),
     "atlas_landmarks.webp": (2, 2, 1152, 768),
+    "atlas_terrain_materials.webp": (3, 2, 768, 512),
+}
+
+TRANSPARENT_IMAGES = {
+    "atlas_adventurers.webp",
+    "atlas_foliage.webp",
+    "atlas_landmarks.webp",
+    "sprite_campfire.webp",
 }
 
 AUDIO = {
@@ -38,7 +48,7 @@ AUDIO = {
 }
 
 AMBIENT = "ambient_veil.ogg"
-MAX_PACK_BYTES = 750_000
+MAX_PACK_BYTES = 900_000
 
 
 def fail(message: str) -> None:
@@ -51,14 +61,29 @@ def verify_webp(path: Path) -> None:
         fail(f"Imagem vazia ou pequena demais: {path.name}")
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         fail(f"Cabeçalho WebP inválido: {path.name}")
+    if path.name not in ATLAS_GRIDS and path.name not in TRANSPARENT_IMAGES:
+        return
+    if len(data) < 30:
+        fail(f"Cabeçalho WebP truncado: {path.name}")
+    chunk = data[12:16]
+    if chunk == b"VP8X":
+        width = int.from_bytes(data[24:27], "little") + 1
+        height = int.from_bytes(data[27:30], "little") + 1
+        has_alpha = bool(data[20] & 0x10)
+    elif chunk == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":
+        width = struct.unpack_from("<H", data, 26)[0] & 0x3FFF
+        height = struct.unpack_from("<H", data, 28)[0] & 0x3FFF
+        has_alpha = False
+    else:
+        fail(f"Cabeçalho WebP não suportado: {path.name}")
+    if path.name in TRANSPARENT_IMAGES and not has_alpha:
+        fail(f"Imagem isométrica sem transparência alfa: {path.name}")
+    if path.name == "atlas_terrain_materials.webp" and has_alpha:
+        fail("A textura do terreno precisa permanecer completamente opaca.")
+    if path.name == "sprite_campfire.webp" and (width, height) != (384, 352):
+        fail(f"Dimensões inesperadas na fogueira: {width}x{height}")
     if path.name not in ATLAS_GRIDS:
         return
-    if len(data) < 30 or data[12:16] != b"VP8X":
-        fail(f"Atlas sem cabeçalho WebP estendido: {path.name}")
-    if data[20] & 0x10 == 0:
-        fail(f"Atlas sem transparência alfa: {path.name}")
-    width = int.from_bytes(data[24:27], "little") + 1
-    height = int.from_bytes(data[27:30], "little") + 1
     columns, rows, expected_width, expected_height = ATLAS_GRIDS[path.name]
     if (width, height) != (expected_width, expected_height):
         fail(f"Dimensões inesperadas em {path.name}: {width}x{height}")

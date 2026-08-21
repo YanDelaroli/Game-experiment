@@ -21,6 +21,7 @@ import com.yandelaroli.rpgsolo.core.media.IsometricCampLayout;
 import com.yandelaroli.rpgsolo.core.media.IsometricCharacterRenderer;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
 import com.yandelaroli.rpgsolo.core.media.IsometricSpriteAtlas;
+import com.yandelaroli.rpgsolo.core.media.IsometricTerrainVisuals;
 import com.yandelaroli.rpgsolo.core.media.SoundCue;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.WorldCollisionMap;
@@ -129,11 +130,14 @@ public final class WorldCanvasView extends View {
                 if (column < 0 || column >= GRID_COLUMNS) continue;
                 float centerX = projection.centerX(column, row);
                 float centerY = projection.centerY(column, row);
-                diamond(centerX, centerY);
                 int base = ((column + row) % 2 == 0) ? 0 : -5;
+                int surfaceColor = Color.rgb(50 + base, 79 + base, 58 + base);
+                drawGroundSides(canvas, centerX, centerY, surfaceColor, column, row);
+                diamond(centerX, centerY);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Color.rgb(50 + base, 79 + base, 58 + base));
+                paint.setColor(surfaceColor);
                 canvas.drawPath(path, paint);
+                drawGroundTexture(canvas, centerX, centerY, column, row);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(Math.max(1f, UiKit.dp(getContext(), 1)));
                 paint.setColor(Color.argb(44, 232, 222, 190));
@@ -149,6 +153,98 @@ public final class WorldCanvasView extends View {
             }
         }
         paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawGroundSides(
+            Canvas canvas, float centerX, float centerY,
+            int surfaceColor, int column, int row
+    ) {
+        float halfWidth = projection.getTileWidth() * 0.5f;
+        float halfHeight = projection.getTileHeight() * 0.5f;
+        float thickness = projection.getTileHeight()
+                * IsometricTerrainVisuals.thickness(campTerrain(column, row));
+        paint.setStyle(Paint.Style.FILL);
+
+        path.reset();
+        path.moveTo(centerX - halfWidth, centerY);
+        path.lineTo(centerX, centerY + halfHeight);
+        path.lineTo(centerX, centerY + halfHeight + thickness);
+        path.lineTo(centerX - halfWidth, centerY + thickness);
+        path.close();
+        paint.setShader(new LinearGradient(
+                centerX - halfWidth, centerY, centerX, centerY + halfHeight + thickness,
+                shade(surfaceColor, 0.82f), shade(surfaceColor, 0.43f),
+                Shader.TileMode.CLAMP
+        ));
+        canvas.drawPath(path, paint);
+        paint.setShader(null);
+
+        path.reset();
+        path.moveTo(centerX, centerY + halfHeight);
+        path.lineTo(centerX + halfWidth, centerY);
+        path.lineTo(centerX + halfWidth, centerY + thickness);
+        path.lineTo(centerX, centerY + halfHeight + thickness);
+        path.close();
+        paint.setShader(new LinearGradient(
+                centerX + halfWidth, centerY, centerX, centerY + halfHeight + thickness,
+                shade(surfaceColor, 0.61f), shade(surfaceColor, 0.31f),
+                Shader.TileMode.CLAMP
+        ));
+        canvas.drawPath(path, paint);
+        paint.setShader(null);
+    }
+
+    private void drawGroundTexture(
+            Canvas canvas, float centerX, float centerY, int column, int row
+    ) {
+        Bitmap atlas = FantasyArt.sprite(getContext(), FantasyArt.Sprite.TERRAIN_MATERIALS);
+        if (atlas == null) return;
+        Rect source = sourceBounds(atlas, IsometricSpriteAtlas.terrain(campTerrain(column, row)));
+        int variant = IsometricTerrainVisuals.textureVariant(column, row);
+        int horizontalInset = Math.max(1, source.width() / 7);
+        int verticalInset = Math.max(1, source.height() / 7);
+        int offsetX = (variant & 1) == 0 ? 0 : horizontalInset;
+        int offsetY = (variant & 2) == 0 ? 0 : verticalInset;
+        Rect sample = new Rect(source.left + offsetX, source.top + offsetY,
+                source.right - horizontalInset + offsetX,
+                source.bottom - verticalInset + offsetY);
+        RectF destination = new RectF(
+                centerX - projection.getTileWidth() * 0.5f,
+                centerY - projection.getTileHeight() * 0.5f,
+                centerX + projection.getTileWidth() * 0.5f,
+                centerY + projection.getTileHeight() * 0.5f
+        );
+        int savedCanvas = canvas.save();
+        canvas.clipPath(path);
+        paint.setColor(Color.WHITE);
+        paint.setAlpha(255);
+        canvas.drawBitmap(atlas, sample, destination, paint);
+        paint.setShader(new LinearGradient(
+                destination.left, destination.top, destination.right, destination.bottom,
+                Color.argb(42, 255, 239, 194), Color.argb(69, 14, 22, 18),
+                Shader.TileMode.CLAMP
+        ));
+        canvas.drawRect(destination, paint);
+        paint.setShader(null);
+        canvas.restoreToCount(savedCanvas);
+    }
+
+    private IsometricSpriteAtlas.Terrain campTerrain(int column, int row) {
+        if ((row == 4 && column >= 2 && column <= 9)
+                || (column == 2 && row >= 1 && row <= 5)) {
+            return IsometricSpriteAtlas.Terrain.ROAD;
+        }
+        return (column * 5 + row * 7) % 6 == 0
+                ? IsometricSpriteAtlas.Terrain.FOREST
+                : IsometricSpriteAtlas.Terrain.GRASSLAND;
+    }
+
+    private int shade(int color, float intensity) {
+        return Color.rgb(
+                Math.round(Color.red(color) * intensity),
+                Math.round(Color.green(color) * intensity),
+                Math.round(Color.blue(color) * intensity)
+        );
     }
 
     private void drawSceneObjects(Canvas canvas) {
@@ -281,6 +377,36 @@ public final class WorldCanvasView extends View {
 
     private void drawCampfire(Canvas canvas, float centerX, float groundY) {
         float unit = projection.getTileWidth();
+        Bitmap fire = FantasyArt.sprite(getContext(), FantasyArt.Sprite.CAMPFIRE);
+        if (fire != null) {
+            float flicker = UiKit.isReducedMotion(getContext())
+                    ? 1f : 0.94f + 0.06f * (float) Math.sin(SystemClock.uptimeMillis() / 125.0);
+            paint.setColor(Color.WHITE);
+            paint.setShader(new RadialGradient(
+                    centerX, groundY - unit * 0.30f, unit * 0.76f,
+                    new int[]{Color.argb(Math.round(148 * flicker), 255, 187, 76),
+                            Color.argb(62, 233, 104, 39), Color.TRANSPARENT},
+                    new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP
+            ));
+            canvas.drawCircle(centerX, groundY - unit * 0.26f, unit * 0.75f, paint);
+            paint.setShader(null);
+            float width = unit * 1.56f;
+            float height = width * fire.getHeight() / fire.getWidth();
+            int savedCanvas = canvas.save();
+            if (!UiKit.isReducedMotion(getContext())) {
+                canvas.scale(1f + (flicker - 1f) * 0.28f,
+                        1f + (flicker - 1f) * 0.48f, centerX, groundY);
+            }
+            paint.setColor(Color.WHITE);
+            paint.setAlpha(255);
+            canvas.drawBitmap(fire, null, new RectF(
+                    centerX - width * 0.5f, groundY - height,
+                    centerX + width * 0.5f, groundY
+            ), paint);
+            canvas.restoreToCount(savedCanvas);
+            return;
+        }
+
         paint.setColor(Color.rgb(82, 56, 38));
         paint.setStrokeWidth(unit * 0.08f);
         canvas.drawLine(centerX - unit * 0.22f, groundY, centerX + unit * 0.22f,
@@ -322,6 +448,8 @@ public final class WorldCanvasView extends View {
         Rect source = sourceBounds(atlas, tile);
         float width = unit * 2.10f;
         float height = width * source.height() / source.width();
+        paint.setColor(Color.WHITE);
+        paint.setAlpha(255);
         canvas.drawBitmap(atlas, source, new RectF(
                 centerX - width * 0.50f, groundY - height,
                 centerX + width * 0.50f, groundY
@@ -342,6 +470,8 @@ public final class WorldCanvasView extends View {
         Rect source = sourceBounds(atlas, IsometricSpriteAtlas.foliage(variety));
         float height = unit * 1.75f;
         float width = height * source.width() / source.height();
+        paint.setColor(Color.WHITE);
+        paint.setAlpha(IsometricTerrainVisuals.foliageOpacity(true));
         canvas.drawBitmap(atlas, source, new RectF(
                 centerX - width * 0.50f, groundY - height,
                 centerX + width * 0.50f, groundY
@@ -360,6 +490,8 @@ public final class WorldCanvasView extends View {
         );
         float width = unit * 1.18f;
         float height = width * source.height() / source.width();
+        paint.setColor(Color.WHITE);
+        paint.setAlpha(255);
         canvas.drawBitmap(atlas, source, new RectF(
                 centerX - width * 0.5f, groundY - height,
                 centerX + width * 0.5f, groundY
@@ -397,7 +529,8 @@ public final class WorldCanvasView extends View {
 
     private void updateContentDescription() {
         setContentDescription(
-                "Cena isométrica 2.5D animada do acampamento. Árvores, fogueira, pilares, "
+                "Cena isométrica 2.5D animada do acampamento com terreno texturizado e fogueira detalhada. "
+                        + "Árvores visíveis, fogueira, pilares, "
                         + "paredes, ruínas e rochas são obstáculos sólidos. "
                         + "Personagem na posição "
                         + (position.getX() + 1) + ", " + (position.getY() + 1)
