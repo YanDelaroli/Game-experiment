@@ -181,11 +181,8 @@ def create_character(device: Device, name: str) -> None:
     device.tap(name_input)
     shell("input", "text", name)
     shell("input", "keyevent", "111")
-    device.locate_text("Corpo", scrolls=5)
-    body_picker = device.find_class("android.widget.Spinner")
-    if body_picker is None:
-        raise SmokeFailure("O seletor de corpo do avatar 2.5D não está acessível.")
-    device.tap(body_picker)
+    # Algumas versões só expõem o texto selecionado quando o Spinner entra na tela.
+    device.tap(device.locate_text("Leve", scrolls=8))
     device.tap_text("Robusto", scrolls=2)
     updated_avatar = None
     for _ in range(5):
