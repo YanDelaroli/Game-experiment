@@ -1,4 +1,4 @@
-# Arquitetura dos Módulos 1 a 15
+# Arquitetura dos Módulos 1 a 16
 
 ## Princípios
 
@@ -299,6 +299,18 @@ As preferências de interface e mídia não representam uma decisão do personag
 
 O Módulo 15 não modifica `SaveGame`, o codec JSON, o SQLite ou os motores. A apresentação pode ser substituída ou expandida sem migrar a campanha.
 
+## Fluxo da regressão final
+
+1. `CampaignRegressionAudit` recebe uma fotografia isolada do save, percorre todas as escolhas disponíveis em profundidade e executa cada teste com falha crítica e sucesso crítico.
+2. Cada transição verifica fatos irreversíveis, ausência de conflitos preservados artificialmente e consistência entre campanha, missões, facções e memória mundial; cenas terminais precisam corresponder a um dos cinco finais públicos.
+3. Marcas legadas removem escolhas contraditórias antes de apresentá-las: Iara morta não retorna, companheiros mortos não são recrutados e Vila do Marco destruída não pode receber uma tentativa de resgate.
+4. `SaveCompatibilityAudit` deriva os schemas históricos 1 a 10 do mesmo save, restaura os domínios disponíveis em cada época, verifica pontos retroativos, reabre o payload canônico e reconstrói as projeções sem modificar o slot real.
+5. `FinalJourneyRegressionTest` compõe campanha, inventário, especialização, combate, exploração, diário, projeções e 120 gerações procedurais para capturar falhas que testes isolados não revelam.
+6. `verify-test-reports.py` inspeciona os XMLs JUnit e rejeita tarefas ausentes, suítes finais não executadas, falhas, erros, testes ignorados ou redução abaixo do piso mínimo da matriz.
+7. Após lint, build e inspeção do manifesto, a CI instala o APK idêntico em Android API 26 e 35. `smoke-android-emulator.py` ativa modo avião, executa a autoverificação interna, cria um personagem, move o avatar, encerra o processo e confirma restauração de posição e campanha.
+
+Os auditores não introduzem schema, armazenamento, internet ou sistemas adicionais. A verificação de aparelho real não é confundida com execução em emulador: GPUs, fabricantes e versões físicas específicas são cobertas pelo roteiro manual da matriz final.
+
 ## Fluxo do save
 
 1. A criação valida o personagem por `CharacterBuilder`.
@@ -315,4 +327,4 @@ Salvar usa uma única transação: substitui o payload, limpa as linhas derivada
 
 ## Limites desta entrega
 
-O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma regra explícita. A campanha usa escolhas narrativas para suas travessias; batalhas roteirizadas e recompensas físicas ainda não são disparadas automaticamente. O diário é uma projeção de consulta, não um novo motor de missões. A direção 2.5D isométrica será aplicada no Módulo 15 sobre este conteúdo estabilizado.
+O mapa possui locais examináveis, mas não interiores navegáveis nem encontros procedurais conectados automaticamente ao combate. Conteúdo gerado não altera inventário, missões ou memória do mundo sem uma regra explícita. A campanha usa escolhas narrativas para suas travessias; batalhas roteirizadas e recompensas físicas não são disparadas automaticamente. O diário é uma projeção de consulta, não um novo motor de missões. A direção 2.5D já está aplicada e a matriz final verifica os contratos disponíveis; testes em fabricantes ou GPUs físicas continuam dependendo de dispositivos reais.
