@@ -186,6 +186,107 @@ public class CampaignEngineTest {
         assertFalse(engine.choose(OriginalCampaignFactory.RECRUIT_MAELIS_CHOICE_ID).isAccepted());
     }
 
+    @Test
+    public void deadIaraCannotBeResurrectedByAnOpeningChoice() {
+        com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine world =
+                new com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine(
+                        com.yandelaroli.rpgsolo.core.model.WorldMemory.empty()
+                );
+        world.recordNpcStatus(NpcDemoFactory.IARA_ID, NpcStatus.DEAD, "legacy", "Iara morreu antes da campanha.");
+        CampaignEngine engine = new CampaignEngine(
+                SaveGame.newGame(character()).withWorldMemory(world.getMemory()),
+                sides -> 20
+        );
+
+        assertTrue(engine.getProgress().hasFlag("legacy-iara-dead"));
+        assertFalse(engine.getAvailableChoices().stream().anyMatch(
+                choice -> choice.getId().equals(OriginalCampaignFactory.RALLY_IARA_CHOICE_ID)
+        ));
+        assertFalse(engine.choose(OriginalCampaignFactory.RALLY_IARA_CHOICE_ID).isAccepted());
+        assertEquals(NpcStatus.DEAD, engine.getSaveGame().getWorldMemory()
+                .findNpcStatus(NpcDemoFactory.IARA_ID).orElseThrow());
+    }
+
+    @Test
+    public void deadCompanionCannotBeRecruitedWithoutAnExistingRelationship() {
+        com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine world =
+                new com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine(
+                        com.yandelaroli.rpgsolo.core.model.WorldMemory.empty()
+                );
+        world.recordNpcStatus(NpcDemoFactory.BRANN_ID, NpcStatus.DEAD, "legacy", "Brann morreu anteriormente.");
+        CampaignEngine engine = new CampaignEngine(
+                SaveGame.newGame(character()).withWorldMemory(world.getMemory()),
+                sides -> 20
+        );
+        assertTrue(engine.choose(OriginalCampaignFactory.RALLY_IARA_CHOICE_ID).isAccepted());
+
+        assertTrue(engine.getProgress().hasFlag("legacy-brann-unavailable"));
+        assertFalse(engine.getAvailableChoices().stream().anyMatch(
+                choice -> choice.getId().equals(OriginalCampaignFactory.RECRUIT_BRANN_CHOICE_ID)
+        ));
+        assertFalse(engine.choose(OriginalCampaignFactory.RECRUIT_BRANN_CHOICE_ID).isAccepted());
+    }
+
+    @Test
+    public void destroyedVillageBlocksItsRescueButKeepsTheCampaignCompletable() {
+        com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine world =
+                new com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine(
+                        com.yandelaroli.rpgsolo.core.model.WorldMemory.empty()
+                );
+        world.recordCityStatus(
+                OriginalCampaignFactory.VILLAGE_ID,
+                CityStatus.DESTROYED,
+                "legacy",
+                "A Vila do Marco já havia sido destruída."
+        );
+        CampaignEngine engine = new CampaignEngine(
+                SaveGame.newGame(character()).withWorldMemory(world.getMemory()),
+                sides -> 20
+        );
+
+        assertFalse(engine.getAvailableChoices().stream().anyMatch(
+                choice -> choice.getId().equals(OriginalCampaignFactory.RESCUE_REFUGEES_CHOICE_ID)
+        ));
+        choose(engine,
+                OriginalCampaignFactory.RALLY_IARA_CHOICE_ID,
+                OriginalCampaignFactory.TRAVEL_ALONE_CHOICE_ID,
+                OriginalCampaignFactory.REMAIN_INDEPENDENT_CHOICE_ID,
+                OriginalCampaignFactory.ALONE_FORCE_CHOICE_ID,
+                OriginalCampaignFactory.END_DESTROY_CHOICE_ID);
+
+        assertEquals(OriginalCampaignFactory.DESTROY_ENDING_ID, engine.getProgress().getEndingId());
+        assertEquals(CityStatus.DESTROYED, engine.getSaveGame().getWorldMemory()
+                .findCityStatus(OriginalCampaignFactory.VILLAGE_ID).orElseThrow());
+    }
+
+    @Test
+    public void failedRefugeeRescueCannotDowngradeVillageAlreadySaved() {
+        com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine world =
+                new com.yandelaroli.rpgsolo.core.world.WorldMemoryEngine(
+                        com.yandelaroli.rpgsolo.core.model.WorldMemory.empty()
+                );
+        world.recordCityStatus(
+                OriginalCampaignFactory.VILLAGE_ID,
+                CityStatus.SAVED,
+                "legacy",
+                "A vila havia sido salva anteriormente."
+        );
+        CampaignEngine engine = new CampaignEngine(
+                SaveGame.newGame(character()).withWorldMemory(world.getMemory()),
+                sides -> 1
+        );
+
+        CampaignResult result = engine.choose(OriginalCampaignFactory.RESCUE_REFUGEES_CHOICE_ID);
+
+        assertTrue(result.isAccepted());
+        assertFalse(result.getNarrativeResult().isSuccessfulPath());
+        assertEquals(CityStatus.SAVED, engine.getSaveGame().getWorldMemory()
+                .findCityStatus(OriginalCampaignFactory.VILLAGE_ID).orElseThrow());
+        assertTrue(result.getConsequences().stream().noneMatch(
+                consequence -> consequence.startsWith("Conflito preservado:")
+        ));
+    }
+
     private static CampaignEngine freshEngine() {
         return new CampaignEngine(SaveGame.newGame(character()), sides -> 20);
     }

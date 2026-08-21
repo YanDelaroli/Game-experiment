@@ -2,7 +2,7 @@
 
 Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido para funcionar sem internet e evoluir em módulos pequenos e testáveis.
 
-> Estado atual: **Módulos 1 a 15 concluídos**. A campanha original está jogável com apresentação isométrica, arte e áudio offline; a matriz final de regressão permanece reservada ao Módulo 16.
+> Estado atual: **Módulos 1 a 16 concluídos**. A campanha original está jogável com apresentação isométrica, arte e áudio offline, matriz integrada de regressão, migração histórica de saves e validação automatizada do APK em duas versões Android sem conectividade.
 
 ## O que já funciona
 
@@ -95,6 +95,12 @@ Base nativa para um RPG 2.5D isométrico de um jogador no Android, concebido par
 - ficha do personagem;
 - navegação entre telas e tratamento do botão Voltar;
 - save local em SQLite, autosave da posição e restauração após reiniciar o app;
+- auditoria exaustiva de todas as escolhas disponíveis, sucessos e falhas críticas, três missões e cinco finais;
+- recusa de opções que ressuscitariam NPCs, recrutariam companheiros mortos ou tentariam salvar cidades já destruídas;
+- matriz de compatibilidade dos dez schemas históricos, com reabertura idempotente e reconstrução das projeções;
+- regressão integrada de campanha, combate, progressão, exploração, histórico procedural e diário;
+- conferência obrigatória dos relatórios JUnit de 17 módulos e das três suítes finais;
+- instalação real do APK e jornada automatizada em emuladores Android API 26 e 35 em modo avião;
 - manifesto sem a permissão `INTERNET`.
 
 Há um único jogador real e um único slot de save nesta etapa.
@@ -151,7 +157,7 @@ Requisitos:
 Execute:
 
 ```bash
-./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:procedural:test :core:journal:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:campaign:test :core:data:testDebugUnitTest :core:ui:testDebugUnitTest :core:media:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:model:test :core:rules:test :core:inventory:test :core:progression:test :core:procedural:test :core:journal:test :core:combat:test :core:exploration:test :core:narrative:test :core:world:test :core:npc:test :core:faction:test :core:campaign:test :core:data:testDebugUnitTest :core:ui:testDebugUnitTest :core:media:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 O APK de desenvolvimento será criado em:
@@ -178,8 +184,17 @@ O orçamento, os formatos e as durações do pacote de mídia podem ser conferid
 python3 ./scripts/verify-media-assets.py
 ```
 
-O próprio jogo oferece **Verificar os Módulos 1 a 15** no menu para testar personagem, progressão, regras, combate, exploração, campanha, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
+A cobertura real da execução e uma jornada offline em um dispositivo conectado podem ser conferidas com:
+
+```bash
+python3 ./scripts/verify-test-reports.py
+python3 ./scripts/smoke-android-emulator.py \
+  --apk app/build/outputs/apk/debug/app-debug.apk \
+  --api-level 35
+```
+
+O próprio jogo oferece **Verificar os Módulos 1 a 16** no menu para testar personagem, progressão, regras, combate, exploração, cinco finais, dez schemas de save, decisões irreversíveis, arte, áudio, memória do mundo, NPCs, facções, inventário, geração procedural, diário, acessibilidade, SQLite v2 e configuração offline no aparelho.
 
 ## Critérios desta entrega
 
-Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_15_ACCEPTANCE.md](docs/MODULE_15_ACCEPTANCE.md). Cada módulo futuro deve preservar o mesmo ciclo: implementar, tornar utilizável, testar e só então avançar.
+Os critérios automatizados e roteiros manuais estão nos arquivos `docs/MODULE_01_ACCEPTANCE.md` a [docs/MODULE_16_ACCEPTANCE.md](docs/MODULE_16_ACCEPTANCE.md). A [matriz final de regressão](docs/FINAL_REGRESSION_MATRIX.md) separa o que a CI comprova automaticamente das conferências que ainda dependem de aparelhos físicos reais.

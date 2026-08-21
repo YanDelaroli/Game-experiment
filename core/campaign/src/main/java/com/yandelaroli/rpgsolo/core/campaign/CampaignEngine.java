@@ -10,6 +10,7 @@ import com.yandelaroli.rpgsolo.core.model.NpcRosterProgress;
 import com.yandelaroli.rpgsolo.core.model.NpcStatus;
 import com.yandelaroli.rpgsolo.core.model.QuestProgress;
 import com.yandelaroli.rpgsolo.core.model.SaveGame;
+import com.yandelaroli.rpgsolo.core.model.WorldMemory;
 import com.yandelaroli.rpgsolo.core.narrative.NarrativeChoice;
 import com.yandelaroli.rpgsolo.core.narrative.NarrativeEngine;
 import com.yandelaroli.rpgsolo.core.narrative.NarrativeResult;
@@ -124,9 +125,15 @@ public final class CampaignEngine {
                 firstResponse(world, choiceId, "iara", messages);
             }
             case OriginalCampaignFactory.RESCUE_REFUGEES_CHOICE_ID -> {
+                CityStatus existingVillage = world.getMemory()
+                        .findCityStatus(OriginalCampaignFactory.VILLAGE_ID)
+                        .orElse(null);
+                CityStatus resultingVillage = successfulPath || existingVillage == CityStatus.SAVED
+                        ? CityStatus.SAVED
+                        : CityStatus.STANDING;
                 collect(world.recordCityStatus(
                         OriginalCampaignFactory.VILLAGE_ID,
-                        successfulPath ? CityStatus.SAVED : CityStatus.STANDING,
+                        resultingVillage,
                         choiceId,
                         successfulPath
                                 ? "Os refugiados cruzaram a ponte e a Vila do Marco foi salva."
@@ -302,12 +309,17 @@ public final class CampaignEngine {
                     sourceId,
                     "A Crise do Véu foi encerrada."
             ), messages);
-            collect(world.recordCityStatus(
-                    OriginalCampaignFactory.VILLAGE_ID,
-                    CityStatus.SAVED,
-                    sourceId,
-                    "A Vila do Marco sobreviveu ao desfecho do Véu."
-            ), messages);
+            if (world.getMemory().findCityStatus(OriginalCampaignFactory.VILLAGE_ID)
+                    .orElse(null) == CityStatus.DESTROYED) {
+                messages.add("A fronteira foi protegida, mas a Vila do Marco permanece destruída.");
+            } else {
+                collect(world.recordCityStatus(
+                        OriginalCampaignFactory.VILLAGE_ID,
+                        CityStatus.SAVED,
+                        sourceId,
+                        "A Vila do Marco sobreviveu ao desfecho do Véu."
+                ), messages);
+            }
             collect(world.markFactionEnemy(
                     "voss-regency",
                     sourceId,
@@ -407,15 +419,15 @@ public final class CampaignEngine {
             flags.add("legacy-circle-favored");
         }
         addCompanionLegacyFlags(
-                save.getNpcRosterProgress(), NpcDemoFactory.BRANN_ID,
+                save.getWorldMemory(), save.getNpcRosterProgress(), NpcDemoFactory.BRANN_ID,
                 "legacy-brann-active", "legacy-brann-unavailable", flags
         );
         addCompanionLegacyFlags(
-                save.getNpcRosterProgress(), NpcDemoFactory.MAELIS_ID,
+                save.getWorldMemory(), save.getNpcRosterProgress(), NpcDemoFactory.MAELIS_ID,
                 "legacy-maelis-active", "legacy-maelis-unavailable", flags
         );
         addCompanionLegacyFlags(
-                save.getNpcRosterProgress(), NpcDemoFactory.VESPER_ID,
+                save.getWorldMemory(), save.getNpcRosterProgress(), NpcDemoFactory.VESPER_ID,
                 "legacy-vesper-active", "legacy-vesper-unavailable", flags
         );
 
@@ -432,12 +444,17 @@ public final class CampaignEngine {
     }
 
     private static void addCompanionLegacyFlags(
+            WorldMemory worldMemory,
             NpcRosterProgress roster,
             String npcId,
             String activeFlag,
             String unavailableFlag,
             LinkedHashSet<String> flags
     ) {
+        if (worldMemory.findNpcStatus(npcId).orElse(null) == NpcStatus.DEAD) {
+            flags.add(unavailableFlag);
+            return;
+        }
         roster.findRelationship(npcId).ifPresent(state -> {
             CompanionStatus status = state.getCompanionStatus();
             if (status == CompanionStatus.ACTIVE || status == CompanionStatus.HELPING) flags.add(activeFlag);

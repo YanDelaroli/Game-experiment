@@ -17,11 +17,13 @@ import android.window.OnBackInvokedDispatcher;
 
 import com.yandelaroli.rpgsolo.core.data.SQLiteSaveGameRepository;
 import com.yandelaroli.rpgsolo.core.data.OfflineStorageReport;
+import com.yandelaroli.rpgsolo.core.data.SaveCompatibilityAudit;
 import com.yandelaroli.rpgsolo.core.combat.CombatAbility;
 import com.yandelaroli.rpgsolo.core.combat.CombatCommandResult;
 import com.yandelaroli.rpgsolo.core.combat.CombatEngine;
 import com.yandelaroli.rpgsolo.core.combat.CombatScenarioFactory;
 import com.yandelaroli.rpgsolo.core.campaign.CampaignEngine;
+import com.yandelaroli.rpgsolo.core.campaign.CampaignRegressionAudit;
 import com.yandelaroli.rpgsolo.core.campaign.CampaignResult;
 import com.yandelaroli.rpgsolo.core.campaign.OriginalCampaignFactory;
 import com.yandelaroli.rpgsolo.core.exploration.ExplorationEngine;
@@ -1199,6 +1201,60 @@ public final class MainActivity extends Activity {
                         : "A rota determinística da campanha não preservou todos os sistemas ou não alcançou o final esperado."
         ));
 
+        CampaignRegressionAudit.Report campaignMatrix = new CampaignRegressionAudit().inspect(
+                SaveGame.newGame(sample)
+        );
+        boolean campaignMatrixPassed = campaignMatrix.isSuccessful()
+                && campaignMatrix.getEndingIds().size() == 5
+                && campaignMatrix.getDeadEndCount() == 0;
+        results.add(new ModuleCheckScreen.Result(
+                "Cinco finais e missões alcançáveis",
+                campaignMatrixPassed,
+                campaignMatrixPassed
+                        ? campaignMatrix.getVisitedStateCount() + " estados, "
+                            + campaignMatrix.getExploredBranchCount() + " escolhas, cinco finais e nenhuma missão impossível."
+                        : String.join("\n", campaignMatrix.getIssues())
+        ));
+
+        WorldMemoryEngine legacyConflicts = new WorldMemoryEngine(WorldMemory.empty());
+        legacyConflicts.recordNpcStatus(
+                NpcDemoFactory.IARA_ID, NpcStatus.DEAD, "module-regression", "Iara morreu antes da campanha."
+        );
+        legacyConflicts.recordNpcStatus(
+                NpcDemoFactory.BRANN_ID, NpcStatus.DEAD, "module-regression", "Brann morreu antes da campanha."
+        );
+        legacyConflicts.recordCityStatus(
+                OriginalCampaignFactory.VILLAGE_ID,
+                CityStatus.DESTROYED,
+                "module-regression",
+                "A Vila do Marco já havia sido destruída."
+        );
+        CampaignEngine legacyCampaign = new CampaignEngine(
+                SaveGame.newGame(sample).withWorldMemory(legacyConflicts.getMemory()),
+                sides -> Math.min(20, sides)
+        );
+        boolean irreversibleChoicesBlocked = legacyCampaign.getAvailableChoices().stream().noneMatch(choice ->
+                choice.getId().equals(OriginalCampaignFactory.RALLY_IARA_CHOICE_ID)
+                        || choice.getId().equals(OriginalCampaignFactory.RESCUE_REFUGEES_CHOICE_ID)
+        );
+        CampaignResult survivingRoute = legacyCampaign.choose(OriginalCampaignFactory.FOLLOW_WHISPERS_CHOICE_ID);
+        boolean contradictionsPassed = irreversibleChoicesBlocked
+                && survivingRoute.isAccepted()
+                && legacyCampaign.getAvailableChoices().stream().noneMatch(
+                    choice -> choice.getId().equals(OriginalCampaignFactory.RECRUIT_BRANN_CHOICE_ID)
+                )
+                && legacyCampaign.getSaveGame().getWorldMemory()
+                    .findNpcStatus(NpcDemoFactory.IARA_ID).orElse(null) == NpcStatus.DEAD
+                && legacyCampaign.getSaveGame().getWorldMemory()
+                    .findCityStatus(OriginalCampaignFactory.VILLAGE_ID).orElse(null) == CityStatus.DESTROYED;
+        results.add(new ModuleCheckScreen.Result(
+                "Decisões irreversíveis",
+                contradictionsPassed,
+                contradictionsPassed
+                        ? "NPCs mortos, companheiros indisponíveis e cidade destruída bloqueiam apenas as escolhas contraditórias."
+                        : "Um fato irreversível permitiu uma escolha incompatível."
+        ));
+
         QuestJournal questJournal = new QuestJournalAssembler().assemble(testSave);
         UiAccessibilitySettings defaultInterface = UiAccessibilitySettings.defaults();
         UiAccessibilitySettings accessibleInterface = defaultInterface
@@ -1229,6 +1285,17 @@ public final class MainActivity extends Activity {
                         ? "Diário unificado, filtros, escalas de texto e alto contraste foram validados sem alterar o save."
                         : "O diário ou as preferências de acessibilidade divergiram do estado esperado."
         ));
+
+        SaveCompatibilityAudit.Report migrationReport = new SaveCompatibilityAudit().inspect(testSave);
+        results.add(new ModuleCheckScreen.Result(
+                "Migração de saves 1 a 10",
+                migrationReport.isSuccessful(),
+                migrationReport.isSuccessful()
+                        ? migrationReport.getSuccessfulSchemaCount()
+                            + " versões históricas migraram, reabriram e reconstruíram suas projeções sem duplicar pontos."
+                        : String.join("\n", migrationReport.getIssues())
+        ));
+
         try {
             repository.save(testSave);
             OfflineStorageReport storageReport = repository.inspect(testSlot);

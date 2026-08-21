@@ -184,7 +184,8 @@ public final class OriginalCampaignFactory {
                         RALLY_IARA_CHOICE_ID,
                         "Organizar a evacuação com Iara",
                         COMPANION_SCENE_ID,
-                        effect("Iara confiou a você a missão de alcançar o observatório.", "campaign-iara-trust")
+                        effect("Iara confiou a você a missão de alcançar o observatório.", "campaign-iara-trust"),
+                        "legacy-iara-dead"
                 ))
                 .choice(checked(
                         RESCUE_REFUGEES_CHOICE_ID,
@@ -192,6 +193,7 @@ public final class OriginalCampaignFactory {
                         Skill.ATHLETICS,
                         Difficulty.DEMANDING,
                         COMPANION_SCENE_ID,
+                        "legacy-village-destroyed",
                         effect("A última família atravessou antes de a ponte ceder.", "campaign-refugees-saved"),
                         effect("A ponte cedeu cedo; sobreviventes escaparam, mas a vila sofreu perdas.", "campaign-refugees-scattered")
                 ))
@@ -541,6 +543,20 @@ public final class OriginalCampaignFactory {
         return new NarrativeChoice.Builder(id, label).leadsTo(target).onSuccess(effect).build();
     }
 
+    private static NarrativeChoice direct(
+            String id,
+            String label,
+            String target,
+            NarrativeEffect effect,
+            String forbiddenFlag
+    ) {
+        return new NarrativeChoice.Builder(id, label)
+                .leadsTo(target)
+                .when(new NarrativeCondition(Collections.emptySet(), Collections.singleton(forbiddenFlag)))
+                .onSuccess(effect)
+                .build();
+    }
+
     private static NarrativeChoice checked(
             String id,
             String label,
@@ -559,7 +575,34 @@ public final class OriginalCampaignFactory {
             Skill skill,
             Difficulty difficulty,
             String target,
+            String forbiddenFlag,
+            NarrativeEffect success,
+            NarrativeEffect failure
+    ) {
+        return checked(id, label, skill, difficulty, target, false, forbiddenFlag, success, failure);
+    }
+
+    private static NarrativeChoice checked(
+            String id,
+            String label,
+            Skill skill,
+            Difficulty difficulty,
+            String target,
             boolean requireTraining,
+            NarrativeEffect success,
+            NarrativeEffect failure
+    ) {
+        return checked(id, label, skill, difficulty, target, requireTraining, "", success, failure);
+    }
+
+    private static NarrativeChoice checked(
+            String id,
+            String label,
+            Skill skill,
+            Difficulty difficulty,
+            String target,
+            boolean requireTraining,
+            String forbiddenFlag,
             NarrativeEffect success,
             NarrativeEffect failure
     ) {
@@ -569,6 +612,9 @@ public final class OriginalCampaignFactory {
                 .onSuccess(success)
                 .onFailure(failure);
         if (requireTraining) builder.requireTraining();
+        if (!forbiddenFlag.isEmpty()) {
+            builder.when(new NarrativeCondition(Collections.emptySet(), Collections.singleton(forbiddenFlag)));
+        }
         return builder.build();
     }
 
