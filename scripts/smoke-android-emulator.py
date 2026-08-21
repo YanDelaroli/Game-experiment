@@ -174,23 +174,39 @@ def launch() -> None:
 def create_character(device: Device, name: str) -> None:
     device.tap_text("Criar personagem")
     device.wait_for("Nome do personagem")
+    device.wait_for("Prévia isométrica 2.5D", exact=False)
     name_input = device.find_class("android.widget.EditText")
     if name_input is None:
         raise SmokeFailure("O campo de nome do personagem não está acessível.")
     device.tap(name_input)
     shell("input", "text", name)
     shell("input", "keyevent", "111")
+    # Algumas versões só expõem o texto selecionado quando o Spinner entra na tela.
+    device.tap(device.locate_text("Leve", scrolls=8))
+    device.tap_text("Robusto", scrolls=2)
+    updated_avatar = None
+    for _ in range(5):
+        updated_avatar = device.find("Prévia isométrica 2.5D. Corpo Robusto", exact=False)
+        if updated_avatar is not None:
+            break
+        device.scroll(down=False)
+    if updated_avatar is None:
+        raise SmokeFailure("A alteração de corpo não atualizou a prévia isométrica.")
     device.tap_text("Distribuição sugerida")
     for skill in ("Combate direto", "Pontaria", "Sobrevivência"):
         device.tap_text(skill, exact=False)
     device.tap_text("Criar e iniciar")
     device.wait_for("Acampamento")
-    print(f"Personagem {name} criado offline com atributos e habilidades válidos.", flush=True)
+    print(
+        f"Personagem {name} criado offline com avatar 2.5D robusto, atributos e habilidades válidos.",
+        flush=True,
+    )
 
 
 def verify_navigation(device: Device) -> None:
     device.tap_text("Explorar o mapa da Fronteira")
     device.wait_for("Mapa da Fronteira")
+    device.wait_for("Mapa isométrico 2.5D da Fronteira com árvores", exact=False)
     shell("input", "keyevent", "4")
     device.wait_for("Acampamento")
 
@@ -227,9 +243,9 @@ def run(apk: Path, expected_api: int) -> None:
     device = Device()
     device.wait_for("RPG SOLO OFFLINE")
 
-    device.tap_text("Verificar os Módulos 1 a 16")
+    device.tap_text("Verificar os Módulos 1 a 17")
     passed, total = device.wait_for_checks()
-    if passed != total or total < 18:
+    if passed != total or total < 19:
         raise SmokeFailure(f"Autoverificação incompleta: {passed}/{total} aprovadas.")
     print(f"Autoverificação: {passed}/{total} sistemas aprovados em Android API {actual_api}.", flush=True)
 

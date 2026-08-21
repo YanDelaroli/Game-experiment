@@ -41,6 +41,7 @@ import com.yandelaroli.rpgsolo.core.journal.QuestJournalAssembler;
 import com.yandelaroli.rpgsolo.core.journal.QuestJournalFilter;
 import com.yandelaroli.rpgsolo.core.journal.QuestJournalScope;
 import com.yandelaroli.rpgsolo.core.model.Attribute;
+import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.CharacterBuilder;
 import com.yandelaroli.rpgsolo.core.model.CharacterProfile;
 import com.yandelaroli.rpgsolo.core.model.CityStatus;
@@ -67,6 +68,7 @@ import com.yandelaroli.rpgsolo.core.model.WorldMemory;
 import com.yandelaroli.rpgsolo.core.media.FantasyArt;
 import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
+import com.yandelaroli.rpgsolo.core.media.IsometricSpriteAtlas;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckRequest;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckResult;
 import com.yandelaroli.rpgsolo.core.rules.ActionCondition;
@@ -115,8 +117,10 @@ import com.yandelaroli.rpgsolo.feature.storage.StorageScreen;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -766,6 +770,30 @@ public final class MainActivity extends Activity {
                 presentationPassed
                         ? "Sprites, retratos, cenário, trilha, efeitos, projeção isométrica e padrões de acessibilidade estão disponíveis offline."
                         : "Um recurso do pacote visual/sonoro ou a projeção isométrica não pôde ser validado."
+        ));
+
+        Set<String> appearanceTiles = new HashSet<>();
+        for (Appearance.BodyType body : Appearance.BodyType.values()) {
+            for (Appearance.SkinTone skin : Appearance.SkinTone.values()) {
+                Appearance variant = new Appearance(
+                        body, skin, Appearance.HairStyle.SHORT, Appearance.HairColor.BLACK
+                );
+                IsometricSpriteAtlas.Tile tile = IsometricSpriteAtlas.adventurer(variant);
+                appearanceTiles.add(tile.getColumn() + ":" + tile.getRow());
+            }
+        }
+        boolean worldVisualsPassed = presentationPassed
+                && appearanceTiles.size() == 12
+                && IsometricSpriteAtlas.Foliage.values().length == 4
+                && IsometricSpriteAtlas.Landmark.values().length == 4
+                && IsometricSpriteAtlas.landmark(IsometricSpriteAtlas.Landmark.RUIN).getRow() == 1;
+        results.add(new ModuleCheckScreen.Result(
+                "Personagem, árvores e marcos 2.5D",
+                worldVisualsPassed,
+                worldVisualsPassed
+                        ? "Doze modelos de corpo e pele, penteados configuráveis, quatro árvores/rochas"
+                                + " e quatro construções isométricas estão incluídos no APK."
+                        : "As variantes do protagonista, da vegetação ou dos marcos estão incompletas."
         ));
 
         CharacterProfile sample;

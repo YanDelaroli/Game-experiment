@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Valida orçamento e cabeçalhos dos recursos offline do Módulo 15."""
+"""Valida orçamento, transparência e formatos dos recursos offline isométricos."""
 
 from __future__ import annotations
 
@@ -12,11 +12,20 @@ ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / "core/media/src/main/res"
 
 IMAGES = {
+    "atlas_adventurers.webp",
+    "atlas_foliage.webp",
+    "atlas_landmarks.webp",
     "campaign_veil_of_ashes.webp",
     "companions_atlas.webp",
     "sprite_adventurer.webp",
     "sprite_raider.webp",
     "sprite_mirefang.webp",
+}
+
+ATLAS_GRIDS = {
+    "atlas_adventurers.webp": (3, 4, 768, 1152),
+    "atlas_foliage.webp": (2, 2, 768, 768),
+    "atlas_landmarks.webp": (2, 2, 1152, 768),
 }
 
 AUDIO = {
@@ -29,7 +38,7 @@ AUDIO = {
 }
 
 AMBIENT = "ambient_veil.ogg"
-MAX_PACK_BYTES = 400_000
+MAX_PACK_BYTES = 750_000
 
 
 def fail(message: str) -> None:
@@ -42,6 +51,19 @@ def verify_webp(path: Path) -> None:
         fail(f"Imagem vazia ou pequena demais: {path.name}")
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         fail(f"Cabeçalho WebP inválido: {path.name}")
+    if path.name not in ATLAS_GRIDS:
+        return
+    if len(data) < 30 or data[12:16] != b"VP8X":
+        fail(f"Atlas sem cabeçalho WebP estendido: {path.name}")
+    if data[20] & 0x10 == 0:
+        fail(f"Atlas sem transparência alfa: {path.name}")
+    width = int.from_bytes(data[24:27], "little") + 1
+    height = int.from_bytes(data[27:30], "little") + 1
+    columns, rows, expected_width, expected_height = ATLAS_GRIDS[path.name]
+    if (width, height) != (expected_width, expected_height):
+        fail(f"Dimensões inesperadas em {path.name}: {width}x{height}")
+    if width % columns or height % rows:
+        fail(f"Grade do atlas não é divisível: {path.name}")
 
 
 def verify_wave(path: Path, duration_range: tuple[float, float]) -> None:

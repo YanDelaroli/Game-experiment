@@ -33,6 +33,7 @@ FINAL_REGRESSION_CLASSES = {
     "CampaignRegressionAuditTest",
     "SaveCompatibilityAuditTest",
     "FinalJourneyRegressionTest",
+    "IsometricSpriteAtlasTest",
 }
 
 
@@ -103,7 +104,7 @@ def main() -> int:
     parser.add_argument(
         "--minimum-tests",
         type=int,
-        default=340,
+        default=350,
         help="quantidade mínima de testes obrigatórios",
     )
     arguments = parser.parse_args()

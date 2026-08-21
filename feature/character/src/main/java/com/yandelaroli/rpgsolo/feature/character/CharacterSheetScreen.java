@@ -41,7 +41,10 @@ public final class CharacterSheetScreen {
 
         CharacterAvatarView avatar = new CharacterAvatarView(context);
         avatar.setAppearance(character.getAppearance());
-        avatar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(context, 200)));
+        avatar.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                UiKit.dp(context, 245)
+        ));
         root.addView(avatar);
 
         LinearLayout resources = UiKit.card(context);

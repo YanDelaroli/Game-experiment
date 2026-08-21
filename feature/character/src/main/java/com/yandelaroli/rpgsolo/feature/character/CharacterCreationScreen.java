@@ -102,12 +102,16 @@ public final class CharacterCreationScreen {
 
     private void addAppearance(LinearLayout root) {
         LinearLayout card = UiKit.card(context);
-        card.addView(UiKit.sectionTitle(context, "2. Aparência"));
+        card.addView(UiKit.sectionTitle(context, "2. Aparência isométrica 2.5D"));
+        card.addView(UiKit.muted(
+                context,
+                "O modelo acompanha corpo, pele, penteado e cor em toda a aventura."
+        ));
 
         avatarView = new CharacterAvatarView(context);
         LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                UiKit.dp(context, 210)
+                UiKit.dp(context, 260)
         );
         avatarParams.setMargins(0, UiKit.dp(context, 4), 0, UiKit.dp(context, 12));
         avatarView.setLayoutParams(avatarParams);

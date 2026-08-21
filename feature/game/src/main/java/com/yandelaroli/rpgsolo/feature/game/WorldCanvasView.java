@@ -8,6 +8,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.SystemClock;
@@ -15,7 +16,9 @@ import android.view.View;
 
 import com.yandelaroli.rpgsolo.core.media.FantasyArt;
 import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
+import com.yandelaroli.rpgsolo.core.media.IsometricCharacterRenderer;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
+import com.yandelaroli.rpgsolo.core.media.IsometricSpriteAtlas;
 import com.yandelaroli.rpgsolo.core.media.SoundCue;
 import com.yandelaroli.rpgsolo.core.model.Appearance;
 import com.yandelaroli.rpgsolo.core.model.WorldPosition;
@@ -133,7 +136,7 @@ public final class WorldCanvasView extends View {
                 if (column < 0 || column >= GRID_COLUMNS) continue;
                 float x = projection.centerX(column, row);
                 float y = projection.centerY(column, row) + projection.getTileHeight() * 0.12f;
-                if (isTree(column, row)) drawTree(canvas, x, y);
+                if (isTree(column, row)) drawTree(canvas, x, y, column, row);
                 if (column == 2 && row == 2) drawCampfire(canvas, x, y);
                 if (column == 9 && row == 1) drawRuin(canvas, x, y);
                 if (position.getX() == column && position.getY() == row) drawPlayer(canvas, x, y);
@@ -156,18 +159,10 @@ public final class WorldCanvasView extends View {
                 centerX + unit * 0.30f,
                 groundY + projection.getTileHeight() * 0.20f), paint);
 
-        Bitmap sprite = FantasyArt.sprite(getContext(), FantasyArt.Sprite.ADVENTURER);
-        if (sprite == null) {
-            paint.setColor(Color.rgb(58, 96, 126));
-            canvas.drawCircle(centerX, groundY - unit * 0.35f, unit * 0.25f, paint);
-            return;
-        }
-        float height = unit * 1.64f;
-        float width = height * sprite.getWidth() / sprite.getHeight();
-        canvas.drawBitmap(sprite, null, new RectF(
-                centerX - width * 0.5f, groundY - height,
-                centerX + width * 0.5f, groundY
-        ), paint);
+        IsometricCharacterRenderer.draw(
+                getContext(), canvas, paint, appearance,
+                centerX, groundY, unit * 1.64f
+        );
     }
 
     private void drawCampfire(Canvas canvas, float centerX, float groundY) {
@@ -205,42 +200,45 @@ public final class WorldCanvasView extends View {
         paint.setColor(Color.argb(110, 0, 0, 0));
         canvas.drawOval(new RectF(centerX - unit * 0.62f, groundY - unit * 0.08f,
                 centerX + unit * 0.62f, groundY + unit * 0.18f), paint);
-        paint.setColor(Color.rgb(90, 94, 91));
-        canvas.drawRect(centerX - unit * 0.46f, groundY - unit * 1.30f,
-                centerX - unit * 0.18f, groundY, paint);
-        canvas.drawRect(centerX + unit * 0.18f, groundY - unit * 0.92f,
-                centerX + unit * 0.46f, groundY, paint);
-        paint.setColor(Color.rgb(116, 115, 105));
-        canvas.drawRect(centerX - unit * 0.52f, groundY - unit * 1.34f,
-                centerX - unit * 0.12f, groundY - unit * 1.22f, paint);
-        canvas.drawRect(centerX + unit * 0.12f, groundY - unit * 0.96f,
-                centerX + unit * 0.51f, groundY - unit * 0.84f, paint);
-        paint.setColor(Color.rgb(46, 69, 48));
-        canvas.drawCircle(centerX - unit * 0.20f, groundY - unit * 0.58f, unit * 0.11f, paint);
+        Bitmap atlas = FantasyArt.sprite(getContext(), FantasyArt.Sprite.LANDMARKS);
+        if (atlas == null) return;
+        IsometricSpriteAtlas.Tile tile = IsometricSpriteAtlas.landmark(
+                IsometricSpriteAtlas.Landmark.RUIN
+        );
+        Rect source = sourceBounds(atlas, tile);
+        float width = unit * 2.10f;
+        float height = width * source.height() / source.width();
+        canvas.drawBitmap(atlas, source, new RectF(
+                centerX - width * 0.50f, groundY - height,
+                centerX + width * 0.50f, groundY
+        ), paint);
     }
 
-    private void drawTree(Canvas canvas, float centerX, float groundY) {
+    private void drawTree(Canvas canvas, float centerX, float groundY, int column, int row) {
         float unit = projection.getTileWidth();
         paint.setColor(Color.argb(105, 0, 0, 0));
         canvas.drawOval(new RectF(centerX - unit * 0.30f, groundY - unit * 0.06f,
                 centerX + unit * 0.30f, groundY + unit * 0.14f), paint);
-        paint.setColor(Color.rgb(69, 48, 35));
-        canvas.drawRect(centerX - unit * 0.065f, groundY - unit * 0.72f,
-                centerX + unit * 0.065f, groundY, paint);
-        paint.setColor(Color.rgb(28, 75, 45));
-        for (int layer = 0; layer < 3; layer++) {
-            float top = groundY - unit * (1.36f - layer * 0.30f);
-            float half = unit * (0.34f + layer * 0.08f);
-            path.reset();
-            path.moveTo(centerX, top);
-            path.lineTo(centerX + half, top + unit * 0.58f);
-            path.lineTo(centerX - half, top + unit * 0.58f);
-            path.close();
-            canvas.drawPath(path, paint);
-        }
-        paint.setColor(Color.argb(75, 126, 158, 91));
-        canvas.drawLine(centerX - unit * 0.16f, groundY - unit * 1.08f,
-                centerX + unit * 0.04f, groundY - unit * 1.28f, paint);
+        Bitmap atlas = FantasyArt.sprite(getContext(), FantasyArt.Sprite.FOLIAGE);
+        if (atlas == null) return;
+        IsometricSpriteAtlas.Foliage variety = (column + row) % 3 == 0
+                ? IsometricSpriteAtlas.Foliage.WILLOW
+                : (column + row) % 2 == 0
+                ? IsometricSpriteAtlas.Foliage.OAK : IsometricSpriteAtlas.Foliage.PINE;
+        Rect source = sourceBounds(atlas, IsometricSpriteAtlas.foliage(variety));
+        float height = unit * 1.75f;
+        float width = height * source.width() / source.height();
+        canvas.drawBitmap(atlas, source, new RectF(
+                centerX - width * 0.50f, groundY - height,
+                centerX + width * 0.50f, groundY
+        ), paint);
+    }
+
+    private Rect sourceBounds(Bitmap atlas, IsometricSpriteAtlas.Tile tile) {
+        return new Rect(
+                tile.left(atlas.getWidth()), tile.top(atlas.getHeight()),
+                tile.right(atlas.getWidth()), tile.bottom(atlas.getHeight())
+        );
     }
 
     private void drawMist(Canvas canvas) {
@@ -274,9 +272,12 @@ public final class WorldCanvasView extends View {
 
     private void updateContentDescription() {
         setContentDescription(
-                "Cena isométrica 2.5D do acampamento. Personagem na posição "
+                "Cena isométrica 2.5D do acampamento com árvores e ruínas volumétricas. "
+                        + "Personagem na posição "
                         + (position.getX() + 1) + ", " + (position.getY() + 1)
                         + ". Aparência " + appearance.getBodyType()
+                        + ", pele " + appearance.getSkinTone()
+                        + ", cabelo " + appearance.getHairStyle()
                         + ". Use os quatro botões de movimento abaixo."
         );
     }
