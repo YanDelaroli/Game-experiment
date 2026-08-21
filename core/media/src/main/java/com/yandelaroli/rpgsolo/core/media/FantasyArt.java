@@ -15,7 +15,9 @@ public final class FantasyArt {
         MIREFANG(R.drawable.sprite_mirefang),
         ADVENTURER_APPEARANCES(R.drawable.atlas_adventurers),
         FOLIAGE(R.drawable.atlas_foliage),
-        LANDMARKS(R.drawable.atlas_landmarks);
+        LANDMARKS(R.drawable.atlas_landmarks),
+        TERRAIN_MATERIALS(R.drawable.atlas_terrain_materials),
+        CAMPFIRE(R.drawable.sprite_campfire);
 
         private final int resourceId;
 

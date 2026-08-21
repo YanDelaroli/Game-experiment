@@ -71,8 +71,10 @@ import com.yandelaroli.rpgsolo.core.media.FantasyArt;
 import com.yandelaroli.rpgsolo.core.media.FantasyAudio;
 import com.yandelaroli.rpgsolo.core.media.IsometricAnimation;
 import com.yandelaroli.rpgsolo.core.media.IsometricCampLayout;
+import com.yandelaroli.rpgsolo.core.media.IsometricCharacterAnchors;
 import com.yandelaroli.rpgsolo.core.media.IsometricProjection;
 import com.yandelaroli.rpgsolo.core.media.IsometricSpriteAtlas;
+import com.yandelaroli.rpgsolo.core.media.IsometricTerrainVisuals;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckRequest;
 import com.yandelaroli.rpgsolo.core.rules.ActionCheckResult;
 import com.yandelaroli.rpgsolo.core.rules.ActionCondition;
@@ -798,6 +800,38 @@ public final class MainActivity extends Activity {
                         ? "Doze modelos de corpo e pele, penteados configuráveis, quatro árvores/rochas"
                                 + " e quatro construções isométricas estão incluídos no APK."
                         : "As variantes do protagonista, da vegetação ou dos marcos estão incompletas."
+        ));
+
+        Appearance lightAppearance = new Appearance(
+                Appearance.BodyType.LIGHT, Appearance.SkinTone.BROWN,
+                Appearance.HairStyle.LONG, Appearance.HairColor.BLACK
+        );
+        Appearance robustAppearance = new Appearance(
+                Appearance.BodyType.ROBUST, Appearance.SkinTone.BROWN,
+                Appearance.HairStyle.BRAIDED, Appearance.HairColor.SILVER
+        );
+        IsometricCharacterAnchors.Head lightHead = IsometricCharacterAnchors.head(lightAppearance);
+        IsometricCharacterAnchors.Head robustHead = IsometricCharacterAnchors.head(robustAppearance);
+        boolean texturedWorldPassed = presentationPassed
+                && IsometricSpriteAtlas.Terrain.values().length == 6
+                && IsometricSpriteAtlas.terrain(IsometricSpriteAtlas.Terrain.WATER).getColumn() == 2
+                && IsometricSpriteAtlas.terrain(IsometricSpriteAtlas.Terrain.WATER).getRow() == 1
+                && FantasyArt.sprite(this, FantasyArt.Sprite.TERRAIN_MATERIALS).getWidth() == 768
+                && FantasyArt.sprite(this, FantasyArt.Sprite.TERRAIN_MATERIALS).getHeight() == 512
+                && FantasyArt.sprite(this, FantasyArt.Sprite.CAMPFIRE).hasAlpha()
+                && IsometricTerrainVisuals.thickness(IsometricSpriteAtlas.Terrain.HILLS)
+                    > IsometricTerrainVisuals.thickness(IsometricSpriteAtlas.Terrain.ROAD)
+                && IsometricTerrainVisuals.surfaceLift(IsometricSpriteAtlas.Terrain.WATER) < 0f
+                && IsometricTerrainVisuals.foliageOpacity(false) == 255
+                && robustHead.getCenterXFraction() < lightHead.getCenterXFraction()
+                && robustHead.getRadiusFraction() > lightHead.getRadiusFraction();
+        results.add(new ModuleCheckScreen.Result(
+                "Terreno texturizado, árvores, cabelo e fogueira",
+                texturedWorldPassed,
+                texturedWorldPassed
+                        ? "Seis materiais em relevo, árvores completamente opacas, cabelo adaptado"
+                                + " a cada corpo e fogueira isométrica detalhada estão disponíveis offline."
+                        : "Uma textura, a opacidade da vegetação, a âncora do cabelo ou a fogueira falhou."
         ));
 
         WorldCollisionMap campPhysics = IsometricCampLayout.createCollisionMap();

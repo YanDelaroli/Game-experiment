@@ -35,7 +35,9 @@ FINAL_REGRESSION_CLASSES = {
     "FinalJourneyRegressionTest",
     "IsometricAnimationTest",
     "IsometricCampLayoutTest",
+    "IsometricCharacterAnchorsTest",
     "IsometricSpriteAtlasTest",
+    "IsometricTerrainVisualsTest",
     "WorldCollisionMapTest",
 }
 
@@ -107,7 +109,7 @@ def main() -> int:
     parser.add_argument(
         "--minimum-tests",
         type=int,
-        default=385,
+        default=405,
         help="quantidade mínima de testes obrigatórios",
     )
     arguments = parser.parse_args()

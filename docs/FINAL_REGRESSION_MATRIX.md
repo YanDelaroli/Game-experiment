@@ -4,6 +4,9 @@
 |---|---|---|---|
 | Personagem | Atributos, três habilidades, talento, defeito, vida e energia | Criação válida e identidade restaurável | Testes de modelo, autoverificação e criação API 26/35 |
 | Aparência 2.5D | Doze corpos/peles, quatro penteados, árvores e construções isométricas | Atlas transparentes, células exclusivas e corpo alterado na interface | `IsometricSpriteAtlasTest`, autoverificação e criação API 26/35 |
+| Cabelo adaptativo | Corpos leve, equilibrado e robusto combinados com quatro tons de pele | Posição e volume do penteado acompanham o crânio real de cada figura | `IsometricCharacterAnchorsTest`, autoverificação e criação robusta API 26/35 |
+| Terreno 2.5D | Estrada, gramado, floresta, colinas, pântano e água no mapa e no acampamento | Seis texturas opacas, variação estável, faces extrudadas e altura própria | `IsometricTerrainVisualsTest`, verificador de mídia e abertura API 26/35 |
+| Vegetação e fogo | Árvores antes da descoberta, sombras locais e fogueira com pedras, lenha e brasas | Árvores permanecem totalmente opacas e a fogueira preserva transparência verdadeira | `IsometricTerrainVisualsTest`, verificador de mídia e autoverificação API 26/35 |
 | Animação 2.5D | Repouso, caminhada, ataque, dano, impacto, quatro direções e acessibilidade | Poses temporárias nunca alteram mecânicas; movimento reduzido remove interpolação | `IsometricAnimationTest` e autoverificação API 26/35 |
 | Colisões físicas | Árvores, fogueira, pilares, paredes, ruínas, rochas, limites e save legado | Obstáculos não são atravessados; texto, estado e autosave mantêm a mesma posição | `WorldCollisionMapTest`, `IsometricCampLayoutTest` e bloqueio real API 26/35 |
 | Regras | D20, dificuldade, modificadores e resultados críticos | Falha com 1, sucesso com 20 e modificadores explícitos | `:core:rules:test` e auditoria exaustiva |
@@ -23,7 +26,7 @@
 | Interface | Navegação, criação, mapa, combate e campanha | Telas abrem e decisões persistem após encerrar o processo | `smoke-android-emulator.py` |
 | Mídia | Arte WebP, trilha Ogg e efeitos PCM | Formatos locais, orçamento e abertura dos recursos | `verify-media-assets.py` e autoverificação |
 | Modo offline | Modo avião com Wi-Fi e dados desligados | Jornada completa funciona sem rede; manifesto sem INTERNET | Emuladores API 26/35 e `verify-offline-apk.sh` |
-| Execução | XML JUnit de 17 módulos e sete suítes críticas | Pelo menos 385 testes; nenhum ausente, falho ou ignorado | `verify-test-reports.py` |
+| Execução | XML JUnit de 17 módulos e nove suítes críticas | Pelo menos 405 testes; nenhum ausente, falho ou ignorado | `verify-test-reports.py` |
 
 ## O que ainda requer aparelho físico
 
